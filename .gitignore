@@ -26,3 +26,6 @@ Thumbs.db
 devnet/logs/
 devnet/yaci-cli.history
 .yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history
+.yaci-devnet.log
