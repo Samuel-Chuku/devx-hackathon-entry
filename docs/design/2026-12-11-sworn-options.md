@@ -123,7 +123,7 @@ Forbidden: Exercise at/after expiry; Reclaim before expiry while `outstanding > 
 **Exercise, Call** (holder pays strike, takes ADA): burn `k` tokens; continuing Position holds `outstanding-k` and exactly `k*unit_size` less underlying; `writer_payout` receives ≥ `k*strike_pay` quote in an output whose inline datum is the Position's `OutputReference` (double-satisfaction guard).
 **Exercise, Put** (holder delivers ADA, takes dollars): burn `k`; continuing Position holds `k*strike_pay` less quote; `writer_payout` receives ≥ `k*unit_size` underlying, tagged the same way.
 
-**Clarifications made while implementing step A (2026-12-12, pending Samuel's OK):**
+**Clarifications made while implementing step A (2026-12-12, approved by Samuel 2026-12-12):**
 - **One Position per Exercise or Close transaction.** A continuing output and a burn carry no tag, so two Positions in one transaction could share them: two 1-token positions exercised together, both writers paid, but only one token burned (each spend sees "burn of 1"), giving 2× collateral for 1 token. Batching is lost for Exercise/Close only; Reclaim stays batchable (its payouts are tagged).
 - **One Position per Write transaction**, and Write spends no Position: every output at the script is then the new Position.
 - **End of a Position.** An ADA-collateral Position with nothing left has no continuing output (it would hold 0 lovelace). Any other keeps a `Position(0)` holding the writer's min-ADA, reclaimable at once. A non-ADA-collateral continuing Position must keep lovelace ≥ the input's.
@@ -148,7 +148,8 @@ ListingDatum {
   - `seller_payout` receives ≥ `price - fee` of `price_asset`, tagged with the listing's `OutputReference`;
   - remaining tokens continue at the listing address with an identical datum, or the listing closes when empty. Blocked when paused.
   - Launch rate: `fee_bps = 1000` (10% of premium). Rate and recipient live in Settings and change through propose → apply.
-  - *Clarifications made in step A (pending OK):* **one listing per Fill transaction**, because the continuing listing output carries an identical, untagged datum that two identical listings could share; when a listing closes, `seller_payout` also gets back the listing's lovelace (otherwise the buyer would pocket the seller's min-ADA); the continuing listing keeps lovelace ≥ the input's and holds only the option tokens.
+  - *Found in step B (2026-12-12, pending OK):* every tagged payment is an output, so it needs its min-UTxO (~1 ADA). When the fee (or a small ADA price) is below that, the buyer pads the output up to it: the validators require "at least", and the padding lands at fee_address / seller_payout. At 10% that makes fills under ~10 ADA cost the buyer up to ~1 ADA extra.
+  - *Clarifications made in step A (approved 2026-12-12):* **one listing per Fill transaction**, because the continuing listing output carries an identical, untagged datum that two identical listings could share; when a listing closes, `seller_payout` also gets back the listing's lovelace (otherwise the buyer would pocket the seller's min-ADA); the continuing listing keeps lovelace ≥ the input's and holds only the option tokens.
 - `Cancel`: seller signs; tokens go anywhere.
 - **Earn** = one transaction: Write (mint n) + List (n tokens) together.
 
@@ -174,6 +175,10 @@ Prototype mode: skipped. Note for later: positions and listings are independent 
 ## 7. Storage / access patterns
 
 All state is on-chain. Queries (off-chain/web): positions by script address (filter datum `writer`); listings by listing address (group by `option` asset); options held by wallet (assets under `sworn_option` policy). No database. N+1: series details come from datums, never one call per token.
+
+*Found in step B (2026-12-12, pending Samuel's OK):*
+- **Positions have no single script address**: each sits at (sworn_option, its writer's stake key). Market-wide they are listed by the script's **payment credential** (`addresses/script1…/utxos`), which Demeter serves (checked on preprod). Yaci Store (devnet) does not, so off-chain also queries one writer's Positions by their full address; the devnet e2e uses that.
+- **Listings sit at one address**: sworn_listing with **no stake part**, so the whole market is one query on any indexer. The cost: the listing's ~1.2 ADA min-UTxO is not staked to the seller while listed. The validator is unchanged (a continuing listing keeps the input's address, whatever it is).
 
 ## 8. Consistency
 
@@ -237,8 +242,8 @@ UTxO model: every transition consumes a specific UTxO, so the same action cannot
 
 ## 15. Deployment and rollback
 
-1. Deploy test quote token `tUSD` (one-shot policy) on preprod; document it as a stand-in for USDCx.
-2. Deploy Settings (`settings-init`) with `{ paused: false, fee_bps: 1000, fee_address, quote_assets: [tUSD] }`.
+1. Deploy test quote token `tUSD` on preprod; document it as a stand-in for USDCx. *Step B (pending OK):* its policy is a native script requiring the deployer key's signature, not a one-shot, so the deployer can mint more tUSD for demo and judge wallets (`just mint-tusd`). It has no backing either way.
+2. Deploy Settings (`just deploy`, which also does step 1) with `{ paused: false, fee_bps: 1000, fee_address, quote_assets: [tUSD] }`.
 3. Publish `sworn_option` and `sworn_listing` as reference scripts; record addresses and policy IDs in the README.
 4. Create the treasury smart wallet (2-of-3) and do one fee sweep for the demo.
 

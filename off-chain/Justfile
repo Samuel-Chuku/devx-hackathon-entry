@@ -1,5 +1,5 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
+# Off-chain component (MeshJS + contracts-library, beta) — Sworn transaction
+# builders, queries and CLI, bound to a contracts-library Settings instance
 # Part of sworn
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
@@ -10,6 +10,12 @@
 # transaction built right after another one spends UTxOs that one already
 # spent ("Unknown transaction input"). Re-run the devnet integration test
 # before bumping either package.
+#
+# Every command submits to the local devnet when ../.env has INDEXER_URL
+# (`just -f ../devnet/Justfile dev`), else to preprod through Demeter
+# (DEMETER_API_KEY in .env). MNEMONIC (.env) signs. Amounts are whole ADA /
+# tUSD; UTxOs are <txHash>#<index>; <strike> is tUSD per ADA; <expiry> is ISO
+# 8601 or +30m / +2h / +7d.
 
 # Install dependencies only when needed — node_modules is missing, or
 # package.json changed since the last install. Keeps repeat runs fast and quiet
@@ -26,35 +32,70 @@ build: _install
 test: _install
     @npm run --silent test
 
-# Status: the loaded blueprint, env readiness and the current Settings value.
+# Status: blueprint, wallet, deployment and the current Settings value.
 dev: _install
     npm run start
 
-# Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
-# minimum ms between proposing a change and applying it.
-settings-init delay="0": _install
-    npx tsx src/cli.ts settings-init {{delay}}
+status: _install
+    npx tsx src/cli.ts status
 
-# Pause the protocol: propose pause_protocol = true, then apply it.
+# Mint 1,000,000 tUSD and launch Settings { fee <feeBps>, fee to your wallet,
+# quote tUSD }, saved to deployment.<network>.json. Default fee: 1000 = 10%.
+deploy feeBps="1000": _install
+    npx tsx src/cli.ts deploy {{feeBps}}
+
+# Mint more tUSD (deployer wallet only), to <to> or yourself.
+mint-tusd amount to="": _install
+    npx tsx src/cli.ts mint-tusd {{amount}} {{to}}
+
+# Write <units> options: mint the tokens to you, lock their collateral.
+write kind strike unit expiry units: _install
+    npx tsx src/cli.ts write {{kind}} {{strike}} {{unit}} {{expiry}} {{units}}
+
+# Earn: write <units> and list them all at <price> each, in one transaction.
+earn kind strike unit expiry units price asset="ada": _install
+    npx tsx src/cli.ts earn {{kind}} {{strike}} {{unit}} {{expiry}} {{units}} {{price}} {{asset}}
+
+# List <units> option tokens of <seriesId> you hold at <price> each.
+list seriesId units price asset="ada": _install
+    npx tsx src/cli.ts list {{seriesId}} {{units}} {{price}} {{asset}}
+
+# Buy <units> from a listing (fee: Settings.fee_bps of the price, from the seller's side).
+fill listing units: _install
+    npx tsx src/cli.ts fill {{listing}} {{units}}
+
+# Exercise <units> options against a Position, before expiry.
+exercise position units: _install
+    npx tsx src/cli.ts exercise {{position}} {{units}}
+
+# Close: burn <units> of your own options to release their collateral.
+close position units: _install
+    npx tsx src/cli.ts close {{position}} {{units}}
+
+# Reclaim your Positions' collateral after expiry (default: all reclaimable).
+reclaim *positions: _install
+    npx tsx src/cli.ts reclaim {{positions}}
+
+# Cancel a listing of yours (works while paused).
+cancel listing: _install
+    npx tsx src/cli.ts cancel {{listing}}
+
+# Every Position (--mine: yours), every listing, your option tokens.
+positions *flags: _install
+    npx tsx src/cli.ts positions {{flags}}
+
+listings: _install
+    npx tsx src/cli.ts listings
+
+holdings: _install
+    npx tsx src/cli.ts holdings
+
+# Pause / unpause Write and Fill: propose then apply (deployer wallet only).
 pause: _install
     npx tsx src/cli.ts pause
 
-# Unpause the protocol: propose pause_protocol = false, then apply it.
 unpause: _install
     npx tsx src/cli.ts unpause
-
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
-
-# Redeem the gift card produced by the create transaction <txhash>. Fails while
-# the protocol is paused.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
 
 clean:
     @rm -rf node_modules dist

@@ -1,348 +1,576 @@
 import {
-  applyParamsToScript,
-  builtinByteString,
-  BuiltinByteString,
-  BuiltTx,
-  deserializeDatum,
-  IFetcher,
-  Integer,
-  ISubmitter,
-  List,
-  mConStr0,
-  mConStr1,
+  type BuiltTx,
+  guard,
+  minCoin,
   mint,
-  NetworkInput,
+  networkConfig,
+  type NetworkInput,
   output,
-  outputReference,
+  type PartEntry,
   referenceInput,
-  resolveScriptHash,
   spend,
-  stringToHex,
   TxBuilder,
-  TxWallet,
-  UTxO,
+  type TxWallet,
+  type UTxO,
+  validity,
 } from "@meshsdk/core";
 
-import { bundledBlueprint } from "./blueprint.generated.js";
+import {
+  chainTime,
+  decodeSettings,
+  findSettingsUtxo,
+  type SettingsRef,
+  type SettingsState,
+  type SwornProvider,
+} from "./settings.js";
+import {
+  ADA,
+  collateral,
+  decodeListing,
+  decodePosition,
+  delivery,
+  fillFee,
+  isAda,
+  LANGUAGE_VERSION,
+  type Listing,
+  listingData,
+  outputReferenceData,
+  paymentKeyHashOf,
+  type Position,
+  positionData,
+  positionValue,
+  Redeemer,
+  scriptAddressOf,
+  scriptCredential,
+  type Series,
+  seriesId,
+  stakeKeyHashOf,
+  type SwornScripts,
+  swornScripts,
+  termsError,
+  type Unit,
+} from "./sworn.js";
 
-// Core, framework-agnostic bindings for the GiftCard contract, gated by the
-// contracts-library Settings protocol (beta). This module has no Node-only
-// dependencies (no `fs`), so it is safe to import in a browser frontend as well
-// as a backend. The on-chain blueprint is bundled in at build time from
-// ../blueprint/plutus.json (see scripts/bundle-blueprint.mjs), so the contract
-// always knows its validators — consumers never supply them.
+// Sworn transaction builders (design §2, spec/sworn.md "Transactions"). Each
+// returns a built, UNSIGNED transaction: `await built.sign()` then
+// `await built.submit()` with a MeshWallet, or hand `built` to a CIP-30 flow.
+// Every script failure surfaces at build time (Mesh evaluates locally), so a
+// rule the validators would reject throws here before anything is signed.
 //
-// The `redeem` validator reads the Settings UTxO (a reference input) and
-// refuses to release a gift card while `pause_protocol` is true. Which Settings
-// instance it reads is fixed by its parameters (`SettingsRef`).
+// No Node-only dependencies: safe in a browser bundle.
 
-/** Plutus language version the on-chain validators are compiled to. */
-export const LANGUAGE_VERSION = "V3" as const;
-
+/** How far back a validity range starts, so it never runs ahead of the node's tip. */
+const VALID_FROM_SLACK_MS = 60_000;
 /**
- * Shape of the CIP-57 blueprint produced by the on-chain `aiken build`. Only
- * the fields this library reads are named; the index signatures tolerate the
- * many other fields a real plutus.json carries (preamble, redeemer, datum, …).
+ * How long a transaction stays valid, unless the series expires sooner. The
+ * upper bound must stay inside the ledger's time horizon (its safe zone): 36 h
+ * on preprod, but ~300 slots (5 min) on a Yaci devnet, beyond which it refuses
+ * the transaction (PastHorizon).
  */
-export type Blueprint = {
-  validators: { title: string; compiledCode: string; [key: string]: unknown }[];
-  [key: string]: unknown;
-};
+const TX_TTL_MS = 3 * 60_000;
 
-/** The two compiled validators the GiftCard flow needs. */
-export type GiftCardValidators = {
-  /** Compiled code of the `gift_card` minting policy. */
-  giftCard: string;
-  /** Compiled code of the `redeem` spending validator. */
-  redeem: string;
-};
+/** A Position or listing UTxO with its decoded datum. */
+export type PositionUtxo = { utxo: UTxO; position: Position };
+export type ListingUtxo = { utxo: UTxO; listing: Listing; units: bigint };
 
-/** A reference to the seed UTxO that parameterises a gift card. */
-export type SeedUtxo = {
-  txHash: string;
-  outputIndex: number;
-};
-
-/**
- * The Settings instance the gift cards are gated by: the settings NFT
- * (policy id + hex token name) and the address of the UTxO holding it. See
- * `settingsRefFor` in ./settings.ts.
- */
-export type SettingsRef = {
-  policyId: string;
-  tokenName: string;
-  address: string;
-};
-
-/**
- * The parameterised scripts and derived identifiers for a single gift card.
- * Useful on a frontend to display the policy id / script address without
- * building a transaction.
- */
-export type GiftCardScripts = {
-  giftCardScript: string;
-  policyId: string;
-  redeemScript: string;
-  redeemAddress: string;
-  /** The full asset unit (policy id + hex token name) of the gift-card token. */
-  unit: string;
-};
-
-// Aiken prefixes validator titles with their module name, e.g.
-// "giftcard.gift_card.mint". We match on the "<validator>.<purpose>" suffix so
-// the lookup is independent of the module (file) name.
-export function findValidator(blueprint: Blueprint, suffix: string): string {
-  const validator = blueprint.validators.find(
-    (v) => v.title === suffix || v.title.endsWith(`.${suffix}`),
-  );
-  if (!validator) {
-    const known = blueprint.validators.map((v) => v.title).join(", ");
-    throw new Error(
-      `Validator "${suffix}" not found in blueprint. Available: ${known}`,
-    );
-  }
-  return validator.compiledCode;
-}
-
-/** Pull the gift_card (mint) and redeem (spend) validators out of a blueprint. */
-export function getGiftCardValidators(blueprint: Blueprint): GiftCardValidators {
-  return {
-    giftCard: findValidator(blueprint, "gift_card.mint"),
-    redeem: findValidator(blueprint, "redeem.spend"),
-  };
-}
-
-/** The blueprint inlined at build time, or null if none was bundled. */
-export { bundledBlueprint };
-
-/** Whether a blueprint was bundled into this build. */
-export function hasBundledBlueprint(): boolean {
-  return bundledBlueprint !== null;
-}
-
-/**
- * The GiftCard validators bundled at build time. Throws if none was bundled —
- * build the on-chain component and run the off-chain `just build`.
- */
-export function getBundledValidators(): GiftCardValidators {
-  if (bundledBlueprint === null) {
-    throw new Error(
-      "No blueprint was bundled into this build. Build the on-chain component " +
-        "(its `just build` writes ../blueprint/plutus.json), then run the " +
-        "off-chain `just build`.",
-    );
-  }
-  return getGiftCardValidators(bundledBlueprint);
-}
-
-/**
- * Where the contracts read the chain and send transactions. Every Mesh
- * provider (BlockfrostProvider, YaciProvider, ...) is both. Give a MeshWallet
- * the same provider object: its UTxO reads are cached for 10 s, and a submit
- * clears that cache.
- */
-export type GiftCardProvider = IFetcher & ISubmitter;
-
-/** The UTxO holding the settings NFT, or undefined if it isn't on chain. */
-export async function findSettingsUtxo(
-  fetcher: IFetcher,
-  settings: SettingsRef,
-): Promise<UTxO | undefined> {
-  const utxos = await fetcher.fetchAddressUTxOs(
-    settings.address,
-    settings.policyId + settings.tokenName,
-  );
-  return utxos.find((u) => u.output.plutusData !== undefined);
-}
-
-/**
- * The lovelace and assets to lock in a gift card, by unit (policy id + hex
- * asset name); amounts are bigint, e.g. `{ lovelace: 5_000_000n }`.
- */
-export type GiftValue = { lovelace?: bigint } & Record<string, bigint>;
-
-export type GiftCardContractInput = {
-  /** Reads chain state (UTxOs, protocol parameters, cost models) and submits. */
-  provider: GiftCardProvider;
-  /**
-   * The network transactions are built for: "preview", "preprod", "mainnet",
-   * or a devnet's `customNetwork(...)`. Every address is checked against it.
-   */
+export type SwornContractInput = {
+  provider: SwornProvider;
   network: NetworkInput;
-  /** The wallet that pays, gets the change, and signs. */
   wallet: TxWallet;
-  /** The Settings instance that can pause redemptions. */
+  /** The Settings instance the validators are parameterised by. */
   settings: SettingsRef;
 };
 
-export class GiftCardContract {
-  private readonly provider: GiftCardProvider;
-  private readonly wallet: TxWallet;
-  private readonly settings: SettingsRef;
-  private readonly builder: TxBuilder;
-  private readonly giftCardCompiledCode: string;
-  private readonly redeemCompiledCode: string;
+function quantity(utxo: UTxO, unit: Unit): bigint {
+  const u = isAda(unit) ? "lovelace" : unit;
+  return utxo.output.amount
+    .filter((a) => a.unit === u)
+    .reduce((n, a) => n + BigInt(a.quantity), 0n);
+}
 
-  constructor(input: GiftCardContractInput) {
+export class SwornContract {
+  readonly scripts: SwornScripts;
+  readonly settings: SettingsRef;
+  readonly networkId: 0 | 1;
+  /** The option token policy id (= sworn_option's hash). */
+  readonly policyId: string;
+  readonly provider: SwornProvider;
+  private readonly wallet: TxWallet;
+  private readonly builder: TxBuilder;
+
+  constructor(input: SwornContractInput) {
     this.provider = input.provider;
     this.wallet = input.wallet;
     this.settings = input.settings;
-    // One builder builds every gift-card transaction. It reads protocol
-    // parameters and cost models from the provider, and works out the scripts'
-    // execution units with Mesh's local evaluator.
+    this.networkId = networkConfig(input.network).networkId === 1 ? 1 : 0;
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
-    const validators = getBundledValidators();
-    this.giftCardCompiledCode = validators.giftCard;
-    this.redeemCompiledCode = validators.redeem;
+    this.scripts = swornScripts(input.settings);
+    this.policyId = this.scripts.optionHash;
   }
 
-  /** Apply the (token name, seed UTxO) parameters to the one-shot mint policy. */
-  private giftCardCbor(
-    tokenNameHex: string,
-    utxoTxHash: string,
-    utxoTxId: number,
-  ): string {
-    return applyParamsToScript(
-      this.giftCardCompiledCode,
-      [builtinByteString(tokenNameHex), outputReference(utxoTxHash, utxoTxId)],
-      "JSON",
-    );
+  // ------------------------------------------------------------ addresses ---
+
+  /** A writer's Position address: (sworn_option, the writer's stake key). */
+  positionAddress(stakeKeyHash: string): string {
+    return scriptAddressOf(this.scripts.optionHash, this.networkId, stakeKeyHash);
   }
 
   /**
-   * Apply the (token name, policy id, settings policy, settings token name)
-   * parameters to the redeem spend script.
+   * The listing address: sworn_listing with no stake part, so the whole market
+   * is one address any indexer can list. A listing holds only its min-ADA.
    */
-  private redeemCbor(tokenNameHex: string, policyId: string): string {
-    return applyParamsToScript(this.redeemCompiledCode, [
-      tokenNameHex,
-      policyId,
-      this.settings.policyId,
-      this.settings.tokenName,
-    ]);
+  listingAddress(): string {
+    return scriptAddressOf(this.scripts.listingHash, this.networkId);
+  }
+
+  /** The option token unit of a series. */
+  optionUnit(series: Series): Unit {
+    return this.policyId + seriesId(series);
+  }
+
+  private get optionScript() {
+    return { code: this.scripts.optionCode, version: LANGUAGE_VERSION };
+  }
+
+  private get listingScript() {
+    return { code: this.scripts.listingCode, version: LANGUAGE_VERSION };
+  }
+
+  // -------------------------------------------------------------- queries ---
+
+  async readSettings(): Promise<{ utxo: UTxO; state: SettingsState }> {
+    const utxo = await findSettingsUtxo(this.provider, this.settings);
+    if (utxo === undefined) {
+      throw new Error(`Settings UTxO not found at ${this.settings.address}`);
+    }
+    return { utxo, state: decodeSettings(utxo.output.plutusData!, this.networkId).state };
   }
 
   /**
-   * Derive the parameterised scripts, policy id, and redeem address for a gift
-   * card seeded by `seedUtxo`. Pure: no wallet or network access, so it is safe
-   * to call from a frontend to preview an address.
+   * Positions, decoded; malformed datums are skipped. With `stakeKeyHash`, one
+   * writer's (by their full Position address: works on any indexer). Without
+   * it, every writer's, by the script's payment credential (`script1…`):
+   * Blockfrost and Demeter serve that, Yaci Store returns nothing for it.
    */
-  getScripts(tokenName: string, seedUtxo: SeedUtxo): GiftCardScripts {
-    const tokenNameHex = stringToHex(tokenName);
-    const giftCardScript = this.giftCardCbor(
-      tokenNameHex,
-      seedUtxo.txHash,
-      seedUtxo.outputIndex,
+  async positions(opts: { stakeKeyHash?: string } = {}): Promise<PositionUtxo[]> {
+    const where = opts.stakeKeyHash
+      ? this.positionAddress(opts.stakeKeyHash)
+      : scriptCredential(this.scripts.optionHash);
+    const utxos = await this.provider.fetchAddressUTxOs(where);
+    return utxos.flatMap((utxo) => {
+      try {
+        return [{ utxo, position: decodePosition(utxo.output.plutusData!, this.networkId) }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  /** The wallet's own Positions (any indexer). */
+  async myPositions(): Promise<PositionUtxo[]> {
+    return this.positions({ stakeKeyHash: (await this.me()).stakeHash });
+  }
+
+  /** Every listing (one address for the whole market). Malformed datums are skipped. */
+  async listings(): Promise<ListingUtxo[]> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.listingAddress());
+    return utxos.flatMap((utxo) => {
+      try {
+        const listing = decodeListing(utxo.output.plutusData!, this.networkId);
+        return [{ utxo, listing, units: quantity(utxo, listing.option) }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  /**
+   * The Position of a series with the most outstanding, at least `units`;
+   * among one writer's when `stakeKeyHash` is given (see `positions`).
+   */
+  async positionFor(
+    series: Series,
+    units: bigint,
+    opts: { stakeKeyHash?: string } = {},
+  ): Promise<PositionUtxo | undefined> {
+    const id = seriesId(series);
+    return (await this.positions(opts))
+      .filter((p) => seriesId(p.position.series) === id && p.position.outstanding >= units)
+      .sort((a, b) => (b.position.outstanding > a.position.outstanding ? 1 : -1))[0];
+  }
+
+  /** Option tokens of this policy held by the wallet, by series id (hex name). */
+  async optionsHeld(): Promise<Map<string, bigint>> {
+    const held = new Map<string, bigint>();
+    for (const utxo of (await this.builder.readPayer(this.wallet)).utxos) {
+      for (const [unit, n] of Object.entries(utxo.value)) {
+        if (unit.startsWith(this.policyId) && unit.length > 56) {
+          const id = unit.slice(56);
+          held.set(id, (held.get(id) ?? 0n) + n);
+        }
+      }
+    }
+    return held;
+  }
+
+  private async me(): Promise<{ address: string; keyHash: string; stakeHash: string }> {
+    const { changeAddress: address } = await this.builder.readPayer(this.wallet);
+    return { address, keyHash: paymentKeyHashOf(address), stakeHash: stakeKeyHashOf(address) };
+  }
+
+  private coinsPerUtxoSize?: number;
+
+  /** An output's min-UTxO on the current protocol parameters (read once). */
+  private async minLovelace(part: PartEntry): Promise<bigint> {
+    this.coinsPerUtxoSize ??= Number(
+      (await this.provider.fetchProtocolParameters(Number.NaN)).coinsPerUtxoSize,
     );
-    const policyId = resolveScriptHash(giftCardScript, LANGUAGE_VERSION);
-    const redeemScript = this.redeemCbor(tokenNameHex, policyId);
+    return minCoin(part as never, { coinsPerUtxoSize: this.coinsPerUtxoSize });
+  }
+
+  // ---------------------------------------------------------------- Write ---
+
+  /**
+   * The parts that mint `units` tokens of `series` and lock their collateral in
+   * a new Position at (sworn_option, the wallet's stake key). The tokens go to
+   * the wallet's change unless another part takes them (Earn lists them).
+   */
+  private async writeParts(
+    series: Series,
+    units: bigint,
+    payout?: string,
+  ): Promise<{ parts: PartEntry[]; unit: Unit; position: Position }> {
+    const err = termsError(series);
+    if (err) throw new Error(`invalid series: ${err}`);
+    if (units <= 0n) throw new Error("units must be > 0");
+
+    const { utxo: settingsUtxo, state } = await this.readSettings();
+    if (state.current.paused) throw new Error("Sworn is paused: Write is disabled");
+    if (!state.current.quoteAssets.includes(series.quote)) {
+      throw new Error(`quote asset ${series.quote} is not in Settings.quote_assets`);
+    }
+    const now = await chainTime(this.provider);
+    if (BigInt(now) >= series.expiry) throw new Error("the series has already expired");
+
+    const me = await this.me();
+    const position: Position = {
+      series,
+      writer: me.keyHash,
+      writerPayout: payout ?? me.address,
+      outstanding: units,
+    };
+    const c = collateral(series);
+    const positionOut = output({
+      address: this.positionAddress(me.stakeHash),
+      value: positionValue(series, units),
+      datum: { type: "inline", data: positionData(position) },
+      label: "position",
+    });
+    // An ADA-collateral Position holds exactly outstanding × unit_size
+    // lovelace, so every partly exercised state must still meet min-UTxO.
+    if (isAda(c.unit)) {
+      const min = await this.minLovelace(positionOut);
+      if (c.perToken < min) {
+        throw new Error(
+          `unit size ${c.perToken} lovelace is below the Position's min-UTxO (${min}); ` +
+            "an ADA-collateral series needs a larger unit size",
+        );
+      }
+    }
+    const unit = this.optionUnit(series);
+    const until = Math.min(now + TX_TTL_MS, Number(series.expiry) - 1);
     return {
-      giftCardScript,
-      policyId,
-      redeemScript,
-      redeemAddress: this.builder.scriptAddress({
-        code: redeemScript,
-        version: LANGUAGE_VERSION,
-      }),
-      unit: policyId + tokenNameHex,
+      unit,
+      position,
+      parts: [
+        mint.plutus({
+          script: this.optionScript,
+          redeemer: { data: Redeemer.write() },
+          assets: { [seriesId(series)]: units },
+        }),
+        positionOut,
+        referenceInput({ utxo: settingsUtxo, label: "settings" }),
+        validity({ from: now - VALID_FROM_SLACK_MS, until }),
+      ],
     };
   }
 
-  /**
-   * Build a transaction that mints a unique gift-card token and locks
-   * `giftValue` at the redeem script address. Creating works while the
-   * protocol is paused; only redeeming is gated. Returns the built, UNSIGNED
-   * transaction: `await built.sign()` then `await built.submit()` (the wallet
-   * signs), or hand `built.tx` to your own signer.
-   */
-  createGiftCard = async (
-    tokenName: string,
-    giftValue: GiftValue,
-  ): Promise<BuiltTx> => {
-    // The one-shot policy is parameterised by a UTxO the transaction spends,
-    // so the token can never be minted again: take one of the wallet's.
-    const { utxos } = await this.builder.readPayer(this.wallet);
-    const seed = utxos[0];
-    if (seed === undefined) throw new Error("No UTxOs found in wallet");
-    const tokenNameHex = stringToHex(tokenName);
-    const { giftCardScript, redeemAddress, unit } = this.getScripts(tokenName, seed);
+  /** Write: mint `units` option tokens to the wallet against new collateral. */
+  async write(series: Series, units: bigint, opts: { payout?: string } = {}): Promise<BuiltTx> {
+    const { parts } = await this.writeParts(series, units, opts.payout);
+    return this.builder.build(parts, { payer: this.wallet });
+  }
 
+  // ---------------------------------------------------------------- List ---
+
+  private async listParts(
+    option: Unit,
+    units: bigint,
+    priceAsset: Unit,
+    pricePerUnit: bigint,
+    payout?: string,
+  ): Promise<PartEntry[]> {
+    if (units <= 0n) throw new Error("units must be > 0");
+    if (pricePerUnit <= 0n) throw new Error("price per unit must be > 0");
+    if (!option.startsWith(this.policyId)) throw new Error("not a Sworn option token");
+    const me = await this.me();
+    const listing: Listing = {
+      seller: me.keyHash,
+      sellerPayout: payout ?? me.address,
+      option,
+      priceAsset: isAda(priceAsset) ? ADA : priceAsset,
+      pricePerUnit,
+    };
+    return [
+      output({
+        address: this.listingAddress(),
+        value: { [option]: units },
+        datum: { type: "inline", data: listingData(listing) },
+        label: "listing",
+      }),
+    ];
+  }
+
+  /** List: offer `units` option tokens at `pricePerUnit` of `priceAsset` each. */
+  async list(
+    option: Unit,
+    units: bigint,
+    priceAsset: Unit,
+    pricePerUnit: bigint,
+    opts: { payout?: string } = {},
+  ): Promise<BuiltTx> {
+    const parts = await this.listParts(option, units, priceAsset, pricePerUnit, opts.payout);
+    return this.builder.build(parts, { payer: this.wallet });
+  }
+
+  /** Earn: Write and List the new tokens in one transaction. */
+  async writeAndList(
+    series: Series,
+    units: bigint,
+    priceAsset: Unit,
+    pricePerUnit: bigint,
+    opts: { payout?: string } = {},
+  ): Promise<BuiltTx> {
+    const w = await this.writeParts(series, units, opts.payout);
+    const l = await this.listParts(w.unit, units, priceAsset, pricePerUnit, opts.payout);
+    return this.builder.build([...w.parts, ...l], { payer: this.wallet });
+  }
+
+  // ---------------------------------------------------------------- Fill ---
+
+  /**
+   * Fill: buy `units` from one listing. The seller gets price − fee and the
+   * fee address gets fee (10% at launch), both tagged with the listing's
+   * output reference; the buyer pays both, plus each output's min-UTxO.
+   */
+  async fill(target: ListingUtxo, units: bigint): Promise<BuiltTx> {
+    const { utxo, listing } = target;
+    const held = quantity(utxo, listing.option);
+    if (units <= 0n || units > held) throw new Error(`units must be 1..${held}`);
+
+    const { utxo: settingsUtxo, state } = await this.readSettings();
+    const params = state.current;
+    if (params.paused) throw new Error("Sworn is paused: Fill is disabled");
+
+    const price = units * listing.pricePerUnit;
+    const fee = fillFee(price, params.feeBps);
+    const remaining = held - units;
+    const inLovelace = quantity(utxo, ADA);
+    // A listing that closes hands its min-ADA back to the seller.
+    const closingAda = remaining === 0n ? inLovelace : 0n;
+    const tag = outputReferenceData(utxo.input.txHash, utxo.input.outputIndex);
+    const payout = (address: string, n: bigint, extraAda: bigint, label: string) =>
+      this.paddedOutput(address, listing.priceAsset, n, extraAda, tag, label);
+
+    const parts: PartEntry[] = [
+      spend.plutus({
+        utxo,
+        script: this.listingScript,
+        redeemer: { data: Redeemer.fill(units) },
+        label: "listing",
+      }),
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      await payout(listing.sellerPayout, price - fee, closingAda, "seller"),
+    ];
+    if (fee > 0n) parts.push(await payout(params.feeAddress, fee, 0n, "fee"));
+    if (remaining > 0n) {
+      parts.push(
+        output({
+          address: utxo.output.address,
+          value: { lovelace: inLovelace, [listing.option]: remaining },
+          datum: { type: "inline", data: listingData(listing) },
+          label: "listing",
+        }),
+      );
+    }
+    return this.builder.build(parts, { payer: this.wallet });
+  }
+
+  /**
+   * A tagged payment of `n` of `unit` plus `extraAda`, topped up to the
+   * output's min-UTxO (the validators require "at least", so padding is safe).
+   */
+  private async paddedOutput(
+    address: string,
+    unit: Unit,
+    n: bigint,
+    extraAda: bigint,
+    tag: ReturnType<typeof outputReferenceData>,
+    label: string,
+  ): Promise<PartEntry> {
+    const make = (v: Record<string, bigint>) =>
+      output({ address, value: v, datum: { type: "inline", data: tag }, label });
+    if (isAda(unit)) {
+      const need = n + extraAda;
+      const min = await this.minLovelace(make({ lovelace: need }));
+      return make({ lovelace: need > min ? need : min });
+    }
+    // No lovelace given: the builder adds the output's min-UTxO itself.
+    if (extraAda === 0n) return make({ [unit]: n });
+    const min = await this.minLovelace(make({ [unit]: n, lovelace: extraAda }));
+    return make({ [unit]: n, lovelace: extraAda > min ? extraAda : min });
+  }
+
+  // -------------------------------------------------------- Exercise / Close ---
+
+  /** The continuing Position after `units` tokens are released, if any. */
+  private continuing(target: PositionUtxo, units: bigint): PartEntry[] {
+    const { utxo, position } = target;
+    const remaining = position.outstanding - units;
+    const c = collateral(position.series);
+    if (remaining === 0n && isAda(c.unit)) return [];
+    return [
+      output({
+        address: utxo.output.address,
+        // A non-ADA Position keeps its input's lovelace (on-chain: ≥ input's).
+        value: positionValue(position.series, remaining, quantity(utxo, ADA)),
+        datum: { type: "inline", data: positionData({ ...position, outstanding: remaining }) },
+        label: "position",
+      }),
+    ];
+  }
+
+  private burnParts(target: PositionUtxo, units: bigint, exercise: boolean): PartEntry[] {
+    return [
+      spend.plutus({
+        utxo: target.utxo,
+        script: this.optionScript,
+        redeemer: { data: exercise ? Redeemer.exercise(units) : Redeemer.close(units) },
+        label: "position",
+      }),
+      mint.plutus({
+        script: this.optionScript,
+        redeemer: { data: exercise ? Redeemer.burnOnExercise() : Redeemer.burnOnClose() },
+        assets: { [seriesId(target.position.series)]: -units },
+      }),
+      ...this.continuing(target, units),
+    ];
+  }
+
+  /**
+   * Exercise `units` tokens against one Position before expiry: burn them,
+   * deliver the strike (call) or the underlying (put) to the writer, tagged,
+   * and take the released collateral.
+   */
+  async exercise(target: PositionUtxo, units: bigint): Promise<BuiltTx> {
+    const { utxo, position } = target;
+    if (units <= 0n || units > position.outstanding) {
+      throw new Error(`units must be 1..${position.outstanding}`);
+    }
+    const now = await chainTime(this.provider);
+    const expiry = Number(position.series.expiry);
+    if (now >= expiry) throw new Error("the series has expired: exercise is closed");
+
+    const d = delivery(position.series);
+    const tag = outputReferenceData(utxo.input.txHash, utxo.input.outputIndex);
     return this.builder.build(
       [
-        spend.pubKey({ utxo: seed, label: "seed" }),
-        mint.plutus({
-          script: { code: giftCardScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr0([]) },
-          assets: { [tokenNameHex]: 1n },
-        }),
-        output({
-          address: redeemAddress,
-          value: { ...giftValue, [unit]: 1n },
-          // The redeem side re-derives the scripts from this datum.
-          datum: {
-            type: "inline",
-            data: [seed.txHash, seed.outputIndex, tokenNameHex],
-          },
-          label: "giftCard",
-        }),
+        ...this.burnParts(target, units, true),
+        await this.paddedOutput(position.writerPayout, d.unit, units * d.perToken, 0n, tag, "writer"),
+        validity({ from: now - VALID_FROM_SLACK_MS, until: Math.min(now + TX_TTL_MS, expiry - 1) }),
       ],
       { payer: this.wallet },
     );
-  };
+  }
+
+  /** Close: the writer burns `units` tokens they hold and takes the collateral. */
+  async close(target: PositionUtxo, units: bigint): Promise<BuiltTx> {
+    if (units <= 0n || units > target.position.outstanding) {
+      throw new Error(`units must be 1..${target.position.outstanding}`);
+    }
+    return this.builder.build(
+      [
+        ...this.burnParts(target, units, false),
+        guard.pubKey({ keyHash: target.position.writer }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  // -------------------------------------------------------------- Reclaim ---
 
   /**
-   * Build a transaction that burns a gift-card token and releases the locked
-   * assets to the wallet. The Settings UTxO is attached as a reference input;
-   * the build fails script evaluation while the protocol is paused.
-   * `giftCardUtxo` is the UTxO sitting at the redeem script address (see
-   * `getGiftCardUtxo`). Returns the built, UNSIGNED transaction, as
-   * `createGiftCard` does.
+   * Reclaim one or more Positions of the wallet's writer key, after expiry (or
+   * at once when nothing is outstanding). Each pays its whole value to its
+   * writer_payout, tagged with its own output reference.
    */
-  redeemGiftCard = async (giftCardUtxo: UTxO): Promise<BuiltTx> => {
-    const settingsUtxo = await findSettingsUtxo(this.provider, this.settings);
-    if (settingsUtxo === undefined) {
+  async reclaim(targets: PositionUtxo[]): Promise<BuiltTx> {
+    if (targets.length === 0) throw new Error("nothing to reclaim");
+    const writers = new Set(targets.map((t) => t.position.writer));
+    const now = await chainTime(this.provider);
+    const live = targets.filter((t) => t.position.outstanding > 0n);
+    const latestExpiry = Math.max(0, ...live.map((t) => Number(t.position.series.expiry)));
+    if (latestExpiry > now) {
       throw new Error(
-        `Settings UTxO not found at ${this.settings.address}. ` +
-          "Launch the Settings instance first (`just settings-init`).",
+        `a Position with tokens outstanding expires at ${new Date(latestExpiry).toISOString()}`,
       );
     }
+    const parts: PartEntry[] = [];
+    for (const { utxo, position } of targets) {
+      parts.push(
+        spend.plutus({
+          utxo,
+          script: this.optionScript,
+          redeemer: { data: Redeemer.reclaim() },
+          label: "position",
+        }),
+      );
+      const c = collateral(position.series);
+      if (position.outstanding * c.perToken > 0n) {
+        parts.push(
+          output({
+            address: position.writerPayout,
+            value: utxo.output.amount,
+            datum: {
+              type: "inline",
+              data: outputReferenceData(utxo.input.txHash, utxo.input.outputIndex),
+            },
+            label: "writer",
+          }),
+        );
+      }
+    }
+    for (const w of writers) parts.push(guard.pubKey({ keyHash: w }));
+    const from = live.length > 0 ? latestExpiry : now - VALID_FROM_SLACK_MS;
+    parts.push(validity({ from, until: Math.max(now, from) + TX_TTL_MS }));
+    return this.builder.build(parts, { payer: this.wallet });
+  }
 
-    const inlineDatum = deserializeDatum<List>(
-      giftCardUtxo.output.plutusData!,
-    ).list;
-    const paramTxHash = (inlineDatum[0] as BuiltinByteString).bytes;
-    const paramTxId = Number((inlineDatum[1] as Integer).int);
-    const tokenNameHex = (inlineDatum[2] as BuiltinByteString).bytes;
+  // --------------------------------------------------------------- Cancel ---
 
-    const giftCardScript = this.giftCardCbor(tokenNameHex, paramTxHash, paramTxId);
-    const policyId = resolveScriptHash(giftCardScript, LANGUAGE_VERSION);
-    const redeemScript = this.redeemCbor(tokenNameHex, policyId);
-
+  /** Cancel: the seller takes the listing's tokens back. Never paused. */
+  async cancel(target: ListingUtxo): Promise<BuiltTx> {
     return this.builder.build(
       [
         spend.plutus({
-          utxo: giftCardUtxo,
-          script: { code: redeemScript, version: LANGUAGE_VERSION },
-          redeemer: { data: "" },
-          label: "giftCard",
+          utxo: target.utxo,
+          script: this.listingScript,
+          redeemer: { data: Redeemer.cancel() },
+          label: "listing",
         }),
-        mint.plutus({
-          script: { code: giftCardScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr1([]) },
-          assets: { [tokenNameHex]: -1n },
-        }),
-        referenceInput({ utxo: settingsUtxo, label: "settings" }),
+        guard.pubKey({ keyHash: target.listing.seller }),
       ],
       { payer: this.wallet },
     );
-  };
-
-  /**
-   * Find the gift-card UTxO produced by a `createGiftCard` transaction: the
-   * output carrying an inline datum (the one locked at the redeem address).
-   */
-  getGiftCardUtxo = async (txHash: string): Promise<UTxO | undefined> => {
-    const utxos = await this.provider.fetchUTxOs(txHash);
-    return utxos.find((u) => u.output.plutusData !== undefined);
-  };
+  }
 }

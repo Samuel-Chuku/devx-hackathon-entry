@@ -163,5 +163,20 @@ Every transaction that reads Settings carries it as a **reference input**.
   A malformed one can only lose its creator's own funds; the option token's
   value is backed by the mint rule, not by Position authenticity.
 - ADA-collateral calls need `unit_size` above the script output's min-ADA
-  (~2 ADA with this datum), or a partly exercised Position cannot exist.
+  (~2 ADA with this datum), or a partly exercised Position cannot exist. The
+  off-chain Write builder refuses smaller ones.
+- Tagged payments are outputs and need their min-UTxO (~1 ADA): a fee or
+  small ADA price below it is padded by the buyer.
+- Market-wide Position lookup needs an indexer that lists UTxOs by payment
+  credential (Blockfrost/Demeter do; Yaci Store does not). A writer's own
+  Positions are always found by their full address.
 - Not audited.
+
+## Off-chain conventions (not enforced on-chain)
+
+- Positions sit at (sworn_option, the writer's stake key); listings sit at
+  sworn_listing with no stake part, one address for the whole market.
+- Transactions are valid for at most 3 minutes (and end before expiry for
+  Write and Exercise), inside every network's time horizon.
+- `tUSD` (6 decimals) is minted under a native-script policy signed by the
+  deployer key.

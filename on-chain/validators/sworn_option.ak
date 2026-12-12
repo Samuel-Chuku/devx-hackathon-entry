@@ -6,6 +6,7 @@
 //// read only by Write; Exercise, Reclaim and Close never depend on it, so a
 //// pause can never freeze anyone's funds.
 
+use aiken/cbor
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/collection/pairs
@@ -861,4 +862,20 @@ test reclaim_fail_with_burn() fail {
 
 test strike_pay_exact() {
   core.strike_pay(f.call()) == 5_000_000
+}
+
+// ------------------------------------------------------ golden vectors ---
+// Shared with off-chain/src/sworn.test.ts: the off-chain series id must equal
+// the on-chain one byte for byte, or Write can never mint.
+
+test series_id_golden_call() {
+  let s = f.call()
+  and {
+    cbor.serialise(s) == #"d8799fd879809f4040ff9f581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc4474555344ff01021a009896801a000f4240ff",
+    series_id(s) == #"670376ea56def49a51393c4cb64bec01853afddeeabc6f490506c286",
+  }
+}
+
+test series_id_golden_put() {
+  series_id(put()) == #"d43697f0d490d453eac9dbcc514a15e7fc9b0ba2a2356404ad403058"
 }

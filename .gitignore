@@ -30,3 +30,6 @@ devnet/yaci-cli.history
 devnet/logs/
 devnet/yaci-cli.history
 .yaci-devnet.log
+
+# Devnet deployment (a devnet restarts with a new genesis)
+off-chain/deployment.devnet.json
