@@ -157,3 +157,7 @@
 }
 .sw-search input:focus-visible { box-shadow: none; }
 .sw-search input::placeholder { color: var(--sw-ink-3); }
+
+/* Equal-width chips in one row (the write form's strike and expiry) */
+.sw-chips--grid { display: grid; grid-template-columns: repeat(var(--sw-cols), minmax(0, 1fr)); }
+.sw-chips--grid .sw-chip { min-width: 0; padding: var(--sw-1) var(--sw-1); white-space: nowrap; }

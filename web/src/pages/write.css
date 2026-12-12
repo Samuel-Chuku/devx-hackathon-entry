@@ -1,0 +1,34 @@
+/* The write form's "Your terms" block (components.md §5, §8.7): one bordered
+   card, a row per term separated by hairlines, each row a label, one control
+   at full width, and one line saying what was picked. */
+
+.sw-wform { border: var(--sw-hair); border-radius: var(--sw-r-md); background: var(--sw-surface); }
+.sw-wform__title { padding: var(--sw-4) var(--sw-4) 0; font: var(--sw-w-bold) var(--sw-t-body)/1.2 var(--sw-font); color: var(--sw-ink); }
+.sw-wform__row { padding: var(--sw-4); }
+.sw-wform__row + .sw-wform__row { border-top: var(--sw-hair); }
+.sw-wform__label { display: block; margin-bottom: var(--sw-2); font: var(--sw-w-med) var(--sw-t-small)/1.2 var(--sw-font); color: var(--sw-ink-2); }
+.sw-wform__hint { margin-top: var(--sw-2); font: var(--sw-w-reg) var(--sw-t-small)/1.4 var(--sw-font); color: var(--sw-ink-2); }
+.sw-wform__hint b { font-weight: var(--sw-w-bold); color: var(--sw-ink); }
+.sw-wform__error { margin-top: var(--sw-2); font: var(--sw-w-med) var(--sw-t-small)/1.4 var(--sw-font); color: var(--sw-down); }
+.sw-wform__custom { margin-top: var(--sw-2); }
+.sw-wform .sw-field__prefix { font: var(--sw-w-bold) 15px/1 var(--sw-font); color: var(--sw-ink-2); }
+.sw-wform input[type="datetime-local"] { font: var(--sw-w-med) 15px/1 var(--sw-font); color: var(--sw-ink); color-scheme: light; }
+[data-theme="dark"] .sw-wform input[type="datetime-local"] { color-scheme: dark; }
+
+/* "Sell as": − 5 options of 200 ADA + */
+.sw-count { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: var(--sw-2); height: 48px; padding: 0 var(--sw-1); border-radius: var(--sw-r-pill); background: var(--sw-surface-2); }
+.sw-count button {
+  width: 40px; height: 40px; border-radius: var(--sw-r-pill); border: none; background: var(--sw-surface);
+  color: var(--sw-ink); font: var(--sw-w-heavy) 20px/1 var(--sw-font); cursor: pointer;
+}
+.sw-count button:disabled { color: var(--sw-ink-3); cursor: not-allowed; }
+.sw-count__value { text-align: center; font: var(--sw-w-bold) 15px/1.2 var(--sw-font); color: var(--sw-ink); }
+.sw-count__value b { font-weight: var(--sw-w-heavy); }
+
+/* Narrow form (phones): the four presets share a row, the custom choice gets its own full row. */
+.sw-wform { container-type: inline-size; }
+@container (max-width: 380px) {
+  .sw-wform .sw-chips--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sw-wform .sw-chips--grid .sw-chip { font-size: 13px; }
+  .sw-wform .sw-chips--grid .sw-chip:last-child { grid-column: 1 / -1; flex-direction: row; gap: var(--sw-2); }
+}

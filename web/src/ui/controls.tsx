@@ -76,16 +76,27 @@ export function Chips<T extends string | number>({
   value,
   onChange,
   label,
+  grid,
+  labelHidden,
 }: {
   options: { value: T; label: ReactNode; sub?: ReactNode }[];
   value: T | undefined;
   onChange: (v: T) => void;
   label: string;
+  /** Equal-width columns on one row (no ragged wrapping). */
+  grid?: number;
+  /** The label is shown by the surrounding form row instead. */
+  labelHidden?: boolean;
 }) {
   return (
     <div>
-      <span className="sw-label">{label}</span>
-      <div className="sw-chips" role="radiogroup" aria-label={label}>
+      <span className={labelHidden ? "sw-visually-hidden" : "sw-label"}>{label}</span>
+      <div
+        className={`sw-chips${grid ? " sw-chips--grid" : ""}`}
+        style={grid ? ({ "--sw-cols": grid } as React.CSSProperties) : undefined}
+        role="radiogroup"
+        aria-label={label}
+      >
         {options.map((o) => (
           <button
             key={String(o.value)}

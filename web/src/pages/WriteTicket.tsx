@@ -1,13 +1,16 @@
+import "./write.css";
+
 import type { BuiltTx } from "@meshsdk/core";
 import { useState } from "react";
 import { type OptionKind, type Series, strikePay, termsError } from "sworn-off-chain";
 
 import { MIN_ORDER, QUOTE } from "../chain";
 import { labelled } from "../cost";
-import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usdFine } from "../format";
+import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usd, usdFine } from "../format";
 import { writerPayoff } from "../payoff";
+import { MIN_UNIT, nextCount, splits as splitsInto, strikeTooPrecise } from "../terms";
 import { useShell } from "../shell/Shell";
-import { AmountInput, Button, Chips, Field } from "../ui/controls";
+import { AmountInput, Button, Chips } from "../ui/controls";
 import { BadgeDollarSign, Check, Wallet } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
 import { TxAction } from "../ui/Tx";
@@ -17,23 +20,28 @@ import { useWallet } from "../wallet";
 // a covered call on Earn (locks ADA, which keeps staking to the writer) or a
 // cash-secured put on Protect (locks tUSD at the strike). Buyers pay the
 // premium, in ADA, to the writer as they buy, less the 10% fee.
+//
+// The terms (components.md §5, §8.7): strike chips plus a custom price, expiry
+// chips plus a custom date, how many options to sell the size as, and the
+// premium per option, each row saying in one line what was picked.
 
-const SPLITS = [1, 5, 10, 20] as const;
 const EXPIRIES = [
-  { key: "1h", ms: 3_600_000 },
-  { key: "1d", ms: 86_400_000 },
-  { key: "7d", ms: 7 * 86_400_000 },
-  { key: "14d", ms: 14 * 86_400_000 },
-  { key: "30d", ms: 30 * 86_400_000 },
+  { key: "1h", ms: 3_600_000, label: "1 hour" },
+  { key: "1d", ms: 86_400_000, label: "1 day" },
+  { key: "7d", ms: 7 * 86_400_000, label: "1 week" },
+  { key: "30d", ms: 30 * 86_400_000, label: "1 month" },
 ] as const;
-type ExpiryKey = (typeof EXPIRIES)[number]["key"];
+type ExpiryKey = (typeof EXPIRIES)[number]["key"] | "custom";
 
-/** Expiry for a chip: 1h to the next 5 minutes, longer ones to the next full hour. */
-function expiryAt(key: ExpiryKey, from = Date.now()): number {
+/** Expiry for a chip: 1 hour to the next 5 minutes, longer ones to the next full hour. */
+function expiryAt(key: Exclude<ExpiryKey, "custom">, from = Date.now()): number {
   const ms = EXPIRIES.find((e) => e.key === key)!.ms;
   const step = key === "1h" ? 5 * 60_000 : 3_600_000;
   return Math.ceil((from + ms) / step) * step;
 }
+
+/** A local date-time for <input type="datetime-local">. */
+const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /** Strike suggestions out of the money: above the price for calls, below it for puts. */
 function strikeChoices(kind: OptionKind, price: number | undefined): { value: string; sub?: string }[] {
@@ -53,70 +61,92 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
   const call = kind === "call";
 
   const [sizeText, setSizeText] = useState("1000");
-  const [split, setSplit] = useState<number>(5);
+  const [count, setCount] = useState(5n);
   const choices = strikeChoices(kind, price);
-  const [strikePick, setStrikePick] = useState<string>();
-  const strikeText = strikePick ?? choices[1]!.value;
+  const [strikePick, setStrikePick] = useState<string>(); // a chip's value, or "custom"
+  const [customStrike, setCustomStrike] = useState("");
   const [expiryKey, setExpiryKey] = useState<ExpiryKey>("7d");
   const [expiryMs, setExpiryMs] = useState(() => expiryAt("7d"));
-  const [premiumText, setPremiumText] = useState("25");
+  const [customExpiry, setCustomExpiry] = useState("");
+  const [premiumText, setPremiumText] = useState("5");
   const [locked, setLocked] = useState(false);
 
   const feeBps = settings?.current.feeBps ?? 1000n;
   const adaBal = balances.get("lovelace") ?? 0n;
   const tusdBal = balances.get(QUOTE) ?? 0n;
-  const n = BigInt(split);
+  const n = count;
   const size = parse6(sizeText);
-  const k = parseStrike(strikeText)!;
-  const strike = strikeUsd(k.strikeNum, k.strikeDen);
-  const premium = parse6(premiumText);
-  const perOption = premium !== null ? premium / n : null;
-  const total = perOption !== null ? perOption * n : null; // what is actually listed
+
+  // Strike: a chip, or a typed price.
+  const custom = strikePick === "custom";
+  const strikeText = custom ? customStrike : (strikePick ?? choices[1]!.value);
+  const tooPrecise = strikeTooPrecise(strikeText);
+  const parsed = tooPrecise ? null : parseStrike(strikeText);
+  const k = parsed ?? { strikeNum: 1n, strikeDen: 5n };
+  const strikeError = tooPrecise
+    ? "Use at most 6 decimals: tUSD, like USDC, has 6."
+    : !parsed
+      ? custom && customStrike === ""
+        ? "Type a strike price, like 0.18."
+        : "Enter a price above 0, like 0.18."
+      : undefined;
+  const strike = parsed ? strikeUsd(k.strikeNum, k.strikeDen) : "—";
+  const K = Number(k.strikeNum) / Number(k.strikeDen);
+
+  // Expiry: a chip, or a picked date.
+  const expiryError =
+    expiryKey === "custom" && (!Number.isFinite(expiryMs) || expiryMs < Date.now() + 10 * 60_000)
+      ? "Pick a date and time at least 10 minutes from now."
+      : undefined;
+
+  const perOption = parse6(premiumText);
+  const total = perOption !== null ? perOption * n : null;
   const net = total !== null ? total - (total * feeBps) / 10_000n : 0n;
 
+  const splits = size !== null && splitsInto(size, n);
   const series: Series | null =
-    size && size > 0n && size % n === 0n
-      ? { kind, underlying: "lovelace", quote: QUOTE, ...k, unitSize: size / n, expiry: BigInt(expiryMs) }
-      : null;
+    parsed && splits && size ? { kind, underlying: "lovelace", quote: QUOTE, ...k, unitSize: size / n, expiry: BigInt(expiryMs) } : null;
   // What the Position locks: the ADA itself (call) or the strike in tUSD (put).
   const lockedTusd = series && !termsError(series) ? strikePay(series) * n : 0n;
 
   const sizeError =
     size === null || size <= 0n
       ? `Enter how much ADA to ${call ? "lock" : "cover"}.`
-      : size % n !== 0n
-        ? `${amt(size, "ADA", 0)} does not split evenly into ${split} options. Pick another size or split.`
+      : address && call && size > adaBal
+        ? `Not enough ADA: your wallet holds ${amt(adaBal, "ADA")}.`
+        : address && !call && lockedTusd > tusdBal
+          ? `Not enough tUSD: backing this put locks ${amt(lockedTusd, "tUSD")}, and your wallet holds ${amt(tusdBal, "tUSD")}.`
+          : undefined;
+  const countError =
+    size === null || size <= 0n
+      ? undefined
+      : !splits
+        ? size / n < MIN_UNIT
+          ? `Each option must cover at least ${amt(MIN_UNIT, "ADA", 0)}. Sell it as fewer options.`
+          : `${amt(size, "ADA", 0)} does not split evenly into ${n} options. Use − or + to pick a count that does.`
         : series && termsError(series)
-          ? "That size and strike do not settle in whole tUSD units. Adjust the size."
-          : address && call && size > adaBal
-            ? `Not enough ADA: your wallet holds ${amt(adaBal, "ADA")}.`
-            : address && !call && lockedTusd > tusdBal
-              ? `Not enough tUSD: backing this put locks ${amt(lockedTusd, "tUSD")}, and your wallet holds ${amt(tusdBal, "tUSD")}.`
-              : undefined;
+          ? `At ${strike}, ${amt(size / n, "ADA")} per option does not settle in whole tUSD units. Change the count, the size or the strike.`
+          : undefined;
   const premiumError =
-    premium === null || premium <= 0n
-      ? "Enter the premium you ask."
+    perOption === null || perOption <= 0n
+      ? "Enter the premium you ask for each option."
       : total! < MIN_ORDER.ada
-        ? `Ask at least ${amt(MIN_ORDER.ada, "ADA", 0)} in total, the minimum order.`
+        ? `Ask at least ${amt(MIN_ORDER.ada, "ADA", 0)} in total, the minimum order: ${amt((MIN_ORDER.ada + n - 1n) / n, "ADA")} per option or more.`
         : undefined;
 
   const reason = settings?.current.paused
     ? "Sworn is paused. Writing is off for now."
     : !hasStakeKey
       ? "This wallet address has no stake key. Writing needs one: your position sits at your own stake key."
-      : sizeError || premiumError
-        ? "Fix the highlighted field first."
+      : sizeError || strikeError || expiryError || countError || premiumError
+        ? "Fix the highlighted term first."
         : expiryMs < Date.now() + 10 * 60_000
           ? "Pick an expiry at least 10 minutes away."
           : undefined;
 
-  // Payoff at expiry, in ADA. Call writer, against holding the ADA: keeps the
-  // premium, gives up the upside above the strike. Put writer: keeps the
-  // premium, and below the strike buys ADA at the strike, above its price.
-  const K = Number(k.strikeNum) / Number(k.strikeDen);
+  // Payoff at expiry, in ADA (see payoff.ts).
   const sizeAda = size ? num(size) : 0;
-  const netAda = num(net);
-  const { pl, breakeven } = writerPayoff(kind, sizeAda, netAda, K);
+  const { pl, breakeven } = writerPayoff(kind, sizeAda, num(net), K);
 
   const details = (built: BuiltTx) => {
     const position = labelled(built, "position");
@@ -129,7 +159,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             { label: "Position deposit, back when it ends", value: amt(position.lovelace ?? 0n, "ADA") },
           ]),
       { label: "Listing deposit, back when the listing closes", value: amt(listing.lovelace ?? 0n, "ADA") },
-      { label: `Options listed at ${amt(perOption!, "ADA")} each`, value: split.toString() },
+      { label: `Options listed at ${amt(perOption!, "ADA")} each`, value: n.toString() },
     ];
   };
 
@@ -140,7 +170,19 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
     </>
   );
 
+  const vsToday =
+    price && parsed
+      ? (() => {
+          const pct = Math.round((K / price - 1) * 100);
+          return pct === 0 ? `at today's ${usd(price)}` : `${Math.abs(pct)}% ${pct > 0 ? "above" : "below"} today's ${usd(price)}`;
+        })()
+      : undefined;
+  const expiresText = Number.isFinite(expiryMs)
+    ? `${new Date(expiryMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (${relText(expiryMs)})`
+    : undefined;
+
   const noTusd = !call && address && tusdBal === 0n;
+  const id = `write-${kind}`;
 
   return (
     <Ticket
@@ -148,8 +190,8 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
       sentence={sentence}
       heroLabel="You get paid"
       hero={{ value: net, unit: "ADA" }}
-      terms={{ strike, expiry: dayText(expiryMs), size: amt(size ?? 0n, "ADA", 0) }}
-      expiry={{ at: expiryMs, state: "quote" }}
+      terms={{ strike, expiry: Number.isFinite(expiryMs) ? dayText(expiryMs) : "–", size: amt(size ?? 0n, "ADA", 0) }}
+      expiry={{ at: Number.isFinite(expiryMs) ? expiryMs : Date.now(), state: "quote" }}
       chart={{ pl, strike: K, now: price, breakeven, lossLabel: call ? "Upside given up" : "Below the strike", unit: "ADA" }}
       facts={[
         { label: "Most you can lose", value: call ? `Upside above ${strike}` : `ADA bought at ${strike} if it falls` },
@@ -166,12 +208,11 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             }
           : { label: "If exercised", value: `You buy ${amt(size ?? 0n, "ADA", 0)} for ${amt(lockedTusd, "tUSD", 0)}` },
       ]}
-      feeLine={`If every option sells. Buyers pay ${amt(total ?? 0n, "ADA")}; the ${Number(feeBps) / 100}% fee is already taken off.`}
       inputsLocked={locked}
       inputs={
         <>
           <AmountInput
-            id={`write-${kind}-size`}
+            id={`${id}-size`}
             label={call ? "ADA to lock" : "ADA to cover"}
             unit="ADA"
             value={sizeText}
@@ -195,39 +236,155 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                 : `Locks ${amt(lockedTusd, "tUSD")}${address ? ` · Wallet: ${amt(tusdBal, "tUSD")}` : ""}`
             }
           />
-          <Chips
-            label="Strike, in tUSD per ADA"
-            value={strikeText}
-            onChange={setStrikePick}
-            options={choices.map((c) => ({ value: c.value, label: `$${c.value}`, sub: c.sub }))}
-          />
-          <Chips
-            label="Expiry"
-            value={expiryKey}
-            onChange={(key) => {
-              setExpiryKey(key);
-              setExpiryMs(expiryAt(key));
-            }}
-            options={EXPIRIES.map((e) => {
-              const at = expiryAt(e.key);
-              return { value: e.key, label: dayText(at), sub: relText(at) };
-            })}
-          />
-          <Chips
-            label="Split into options"
-            value={split}
-            onChange={setSplit}
-            options={SPLITS.map((s) => ({ value: s, label: s.toString() }))}
-          />
-          <Field
-            id={`write-${kind}-premium`}
-            label="Premium you ask, in total"
-            unit="ADA"
-            value={premiumText}
-            onChange={setPremiumText}
-            error={premiumError}
-            hint={perOption ? `${amt(perOption, "ADA")} per option` : undefined}
-          />
+
+          <div className="sw-wform" role="group" aria-label="Your terms">
+            <div className="sw-wform__title">Your terms</div>
+
+            <div className="sw-wform__row">
+              <span className="sw-wform__label">Strike, in tUSD per ADA</span>
+              <Chips
+                label="Strike"
+                labelHidden
+                grid={5}
+                value={custom ? "custom" : strikeText}
+                onChange={(v) => setStrikePick(v)}
+                options={[
+                  ...choices.map((c) => ({ value: c.value, label: `$${c.value}`, sub: c.sub })),
+                  { value: "custom", label: "Custom", sub: "your price" },
+                ]}
+              />
+              {custom && (
+                <div className="sw-wform__custom">
+                  <label className="sw-visually-hidden" htmlFor={`${id}-strike`}>
+                    Custom strike, in tUSD per ADA
+                  </label>
+                  <div className={`sw-field${strikeError ? " sw-field--invalid" : ""}`}>
+                    <span className="sw-field__prefix">$</span>
+                    <input
+                      id={`${id}-strike`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      autoFocus
+                      placeholder="0.18"
+                      value={customStrike}
+                      onChange={(e) => setCustomStrike(e.target.value.replace(/[$,\s]/g, ""))}
+                    />
+                    <span className="sw-field__unit">per ADA</span>
+                  </div>
+                </div>
+              )}
+              {strikeError ? (
+                <div className="sw-wform__error">{strikeError}</div>
+              ) : (
+                <div className="sw-wform__hint">
+                  <b>{strike}</b>
+                  {vsToday ? ` · ${vsToday}` : " per ADA"}
+                </div>
+              )}
+            </div>
+
+            <div className="sw-wform__row">
+              <span className="sw-wform__label">Expiry</span>
+              <Chips
+                label="Expiry"
+                labelHidden
+                grid={5}
+                value={expiryKey}
+                onChange={(key) => {
+                  setExpiryKey(key);
+                  if (key === "custom") {
+                    const start = customExpiry ? Date.parse(customExpiry) : expiryMs;
+                    setCustomExpiry(localInput(start));
+                    setExpiryMs(start);
+                  } else setExpiryMs(expiryAt(key));
+                }}
+                options={[...EXPIRIES.map((e) => ({ value: e.key as ExpiryKey, label: e.label })), { value: "custom" as ExpiryKey, label: "Pick…" }]}
+              />
+              {expiryKey === "custom" && (
+                <div className="sw-wform__custom">
+                  <label className="sw-visually-hidden" htmlFor={`${id}-expiry`}>
+                    Expiry date and time
+                  </label>
+                  <div className={`sw-field${expiryError ? " sw-field--invalid" : ""}`}>
+                    <input
+                      id={`${id}-expiry`}
+                      type="datetime-local"
+                      min={localInput(Date.now() + 10 * 60_000)}
+                      value={customExpiry}
+                      onChange={(e) => {
+                        setCustomExpiry(e.target.value);
+                        setExpiryMs(Date.parse(e.target.value));
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              {expiryError ? (
+                <div className="sw-wform__error">{expiryError}</div>
+              ) : (
+                expiresText && (
+                  <div className="sw-wform__hint">
+                    Expires <b>{expiresText}</b>
+                  </div>
+                )
+              )}
+            </div>
+
+            <div className="sw-wform__row">
+              <span className="sw-wform__label">Sell as</span>
+              <div className="sw-count">
+                <button
+                  type="button"
+                  aria-label="Fewer options"
+                  disabled={!size || nextCount(size, n, -1n) === undefined}
+                  onClick={() => size && setCount(nextCount(size, n, -1n) ?? n)}
+                >
+                  −
+                </button>
+                <div className="sw-count__value" aria-live="polite">
+                  <b>{n.toString()}</b> option{n === 1n ? "" : "s"}
+                  {splits && size ? ` of ${amt(size / n, "ADA", 0)}` : ""}
+                </div>
+                <button
+                  type="button"
+                  aria-label="More options"
+                  disabled={!size || nextCount(size, n, 1n) === undefined}
+                  onClick={() => size && setCount(nextCount(size, n, 1n) ?? n)}
+                >
+                  +
+                </button>
+              </div>
+              {countError ? (
+                <div className="sw-wform__error">{countError}</div>
+              ) : (
+                <div className="sw-wform__hint">Buyers can buy them one at a time, or all together.</div>
+              )}
+            </div>
+
+            <div className="sw-wform__row">
+              <label className="sw-wform__label" htmlFor={`${id}-premium`}>
+                Premium you ask, per option
+              </label>
+              <div className={`sw-field${premiumError ? " sw-field--invalid" : ""}`}>
+                <input
+                  id={`${id}-premium`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={premiumText}
+                  onChange={(e) => setPremiumText(e.target.value.replace(/,/g, ""))}
+                />
+                <span className="sw-field__unit">ADA</span>
+              </div>
+              {premiumError ? (
+                <div className="sw-wform__error">{premiumError}</div>
+              ) : (
+                <div className="sw-wform__hint">
+                  {n.toString()} × {amt(perOption!, "ADA")} = <b>{amt(total!, "ADA")}</b> · you get <b>{amt(net, "ADA")}</b>{" "}
+                  after the {Number(feeBps) / 100}% fee
+                </div>
+              )}
+            </div>
+          </div>
         </>
       }
       action={
@@ -251,8 +408,8 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             onReviewing={setLocked}
             doneText={() =>
               call
-                ? `Sworn. ${amt(size!, "ADA", 0)} locked until ${dayText(expiryMs)}, still staking to your pool. ${split} option${split === 1 ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
-                : `Sworn. ${amt(lockedTusd, "tUSD")} locked until ${dayText(expiryMs)}. ${split} option${split === 1 ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
+                ? `Sworn. ${amt(size!, "ADA", 0)} locked until ${dayText(expiryMs)}, still staking to your pool. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
+                : `Sworn. ${amt(lockedTusd, "tUSD")} locked until ${dayText(expiryMs)}. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
             }
             onDone={onDone}
           />
