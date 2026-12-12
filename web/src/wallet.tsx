@@ -21,6 +21,16 @@ export type WalletState = {
   contract?: SwornContract;
   settings?: SettingsState;
   error?: string;
+  /**
+   * The transaction in flight, from signing until it is confirmed. Only one at
+   * a time: until it confirms, the wallet still lists the coins it spends, so a
+   * second transaction built meanwhile would spend them again and be refused.
+   */
+  pending?: string;
+  /** Bumped whenever a transaction goes out or settles: reviews built before are stale. */
+  epoch: number;
+  begin: (label: string) => void;
+  settle: () => void;
   connect: (id: string) => Promise<void>;
   disconnect: () => void;
   refresh: () => Promise<void>;
@@ -42,6 +52,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [balances, setBalances] = useState<Map<string, bigint>>(new Map());
   const [settings, setSettings] = useState<SettingsState>();
   const [error, setError] = useState<string>();
+  const [pending, setPending] = useState<string>();
+  const [epoch, setEpoch] = useState(0);
+  const begin = useCallback((label: string) => {
+    setPending(label);
+    setEpoch((e) => e + 1);
+  }, []);
+  const settle = useCallback(() => {
+    setPending(undefined);
+    setEpoch((e) => e + 1);
+  }, []);
 
   useEffect(() => {
     // Wallet extensions inject themselves shortly after load.
@@ -96,7 +116,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ installed, wallet, address, addresses, hasStakeKey, balances, contract, settings, error, connect, disconnect, refresh }}
+      value={{ installed, wallet, address, addresses, hasStakeKey, balances, contract, settings, error, pending, epoch, begin, settle, connect, disconnect, refresh }}
     >
       {children}
     </Ctx.Provider>

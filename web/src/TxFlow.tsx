@@ -18,7 +18,7 @@ export type Row = [label: string, value: string];
 type Phase =
   | { kind: "idle" }
   | { kind: "building" }
-  | { kind: "review"; built: BuiltTx; rows: Row[] }
+  | { kind: "review"; built: BuiltTx; rows: Row[]; epoch: number }
   | { kind: "signing" }
   | { kind: "waiting"; txHash: string }
   | { kind: "done"; txHash: string }
@@ -33,7 +33,7 @@ export function TxFlow(props: {
   disabledReason?: string;
   onDone?: () => void;
 }) {
-  const { addresses, contract, refresh } = useWallet();
+  const { addresses, contract, refresh, pending, epoch, begin, settle } = useWallet();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const policy = contract?.policyId ?? "";
 
@@ -41,7 +41,7 @@ export function TxFlow(props: {
     setPhase({ kind: "building" });
     try {
       const built = await props.build();
-      setPhase({ kind: "review", built, rows: props.details?.(built) ?? [] });
+      setPhase({ kind: "review", built, rows: props.details?.(built) ?? [], epoch });
     } catch (e) {
       setPhase({ kind: "error", message: errorText(e) });
     }
@@ -49,18 +49,37 @@ export function TxFlow(props: {
 
   const sign = async (built: BuiltTx) => {
     setPhase({ kind: "signing" });
+    begin(props.label);
+    let submitted = false;
     try {
       await built.sign();
       await built.submit();
+      submitted = true;
       setPhase({ kind: "waiting", txHash: built.txHash });
       await waitConfirmed(built.txHash);
-      setPhase({ kind: "done", txHash: built.txHash });
       await refresh();
+      settle();
+      setPhase({ kind: "done", txHash: built.txHash });
       props.onDone?.();
     } catch (e) {
-      setPhase({ kind: "error", message: errorText(e) });
+      // A submitted transaction may still land: keep the lock until the
+      // confirmation wait gives up, which is when we get here.
+      settle();
+      setPhase({ kind: "error", message: errorText(e, submitted) });
     }
   };
+
+  const mine = phase.kind === "signing" || phase.kind === "waiting";
+  const blocked = pending !== undefined && !mine;
+
+  if (blocked && phase.kind !== "done" && phase.kind !== "error") {
+    return (
+      <p>
+        <button disabled>{props.label}</button> Wait for your pending transaction ({pending}) to confirm: until
+        then your wallet still lists the coins it spends.
+      </p>
+    );
+  }
 
   if (props.disabledReason) {
     return (
@@ -107,7 +126,11 @@ export function TxFlow(props: {
             ))}
           </ul>
           <p>Network fee (already in the above): {show(phase.built.fee)} ADA</p>
-          <button onClick={() => sign(phase.built)}>Sign and submit</button>{" "}
+          {phase.epoch === epoch ? (
+            <button onClick={() => sign(phase.built)}>Sign and submit</button>
+          ) : (
+            <button onClick={review}>Your wallet changed since this review: review again</button>
+          )}{" "}
           <button onClick={() => setPhase({ kind: "idle" })}>Cancel</button>
         </fieldset>
       );
@@ -143,8 +166,12 @@ export function TxFlow(props: {
   }
 }
 
-function errorText(e: unknown): string {
+function errorText(e: unknown, submitted = false): string {
   const m = (e as { info?: string; message?: string })?.info ?? (e as Error)?.message ?? String(e);
   if (/user (declined|rejected|canceled)|declined/i.test(m)) return "You declined to sign.";
+  if (/ledger refused/i.test(m)) {
+    return "The network refused this transaction, most often because its coins were already spent by another transaction that had not confirmed yet. Nothing was sent; review it again.";
+  }
+  if (submitted) return `${m.split("\n")[0]!.slice(0, 200)} It may still confirm: check the explorer before retrying.`;
   return m.split("\n")[0]!.slice(0, 300);
 }
