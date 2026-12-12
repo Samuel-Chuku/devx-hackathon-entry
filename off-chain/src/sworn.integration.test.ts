@@ -8,7 +8,7 @@ import { SwornContract } from "./contract.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { chainTime, launchSettings, ProtocolSettings, type SwornParams } from "./settings.js";
 import { hasBundledBlueprint, type Series, seriesId, stakeKeyHashOf } from "./sworn.js";
-import { mintTestToken } from "./testToken.js";
+import { mintTestDollars, tusdUnit } from "./testToken.js";
 
 // Devnet end-to-end (design §14, last row): for one call and one put series,
 // Earn (write + list) → Fill 2 → Exercise 1 → Cancel → Close 1 → Reclaim after
@@ -103,13 +103,18 @@ const TUSD = 1_000_000n; // 6 decimals
         out!.output.amount.filter((a) => a.unit === unit).reduce((n, a) => n + BigInt(a.quantity), 0n);
     };
 
-    // tUSD stand-in, minted by the admin to the writer (put collateral) and the
-    // buyer (call strikes).
-    const tusd = await mintTestToken({ provider, network, wallet: admin.wallet, amount: 1000n * TUSD, to: writer.address });
-    await submit(tusd.built, writer.address);
-    const t2 = await mintTestToken({ provider, network, wallet: admin.wallet, amount: 1000n * TUSD, to: buyer.address });
-    await submit(t2.built, buyer.address);
-    const quote = tusd.unit;
+    // "Get test dollars": the writer (put collateral) and the buyer (call
+    // strikes) each mint the faucet's cap, 1,000 tUSD, for themselves.
+    const quote = tusdUnit();
+    for (const who of [writer, buyer]) {
+      const got = await mintTestDollars({ provider, network, wallet: who.wallet, amount: 1000n * TUSD });
+      expect(got.unit).toBe(quote);
+      await submit(got.built, who.address);
+      expect(await balance(who.address, quote)).toBe(1000n * TUSD);
+    }
+    await expect(
+      mintTestDollars({ provider, network, wallet: buyer.wallet, amount: 1000n * TUSD + 1n }),
+    ).rejects.toThrow(/per transaction/);
     log(`tUSD ${quote}`);
 
     // Settings: one live instance, one launched paused for the pause rule.

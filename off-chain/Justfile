@@ -39,12 +39,12 @@ dev: _install
 status: _install
     npx tsx src/cli.ts status
 
-# Mint 1,000,000 tUSD and launch Settings { fee <feeBps>, fee to your wallet,
-# quote tUSD }, saved to deployment.<network>.json. Default fee: 1000 = 10%.
+# Launch Settings { fee <feeBps>, fee to your wallet, quote tUSD }, saved to
+# deployment.<network>.json. Default fee: 1000 = 10%.
 deploy feeBps="1000": _install
     npx tsx src/cli.ts deploy {{feeBps}}
 
-# Mint more tUSD (deployer wallet only), to <to> or yourself.
+# Get test dollars: mint up to 1,000 tUSD (open faucet, anyone), to <to> or yourself.
 mint-tusd amount to="": _install
     npx tsx src/cli.ts mint-tusd {{amount}} {{to}}
 

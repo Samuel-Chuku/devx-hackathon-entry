@@ -27,15 +27,15 @@ import {
   strikePay,
   type Unit,
 } from "./sworn.js";
-import { mintTestToken, TUSD_NAME } from "./testToken.js";
+import { mintTestDollars, TUSD_NAME, tusdUnit } from "./testToken.js";
 
 // Sworn command line. Submits to the local devnet when ../.env has INDEXER_URL,
 // else to preprod through Demeter (DEMETER_API_KEY in .env). Amounts on the
 // command line are whole ADA / tUSD (6 decimals both); UTxOs are <txHash>#<index>.
 //
 //   status                                       blueprint, env, deployment, Settings
-//   deploy [feeBps]                              mint tUSD, launch Settings (default 1000 = 10%)
-//   mint-tusd <amount> [toAddress]               mint more tUSD (deployer only)
+//   deploy [feeBps]                              launch Settings (default 1000 = 10%), quote tUSD
+//   mint-tusd <amount> [toAddress]               get test dollars: up to 1,000 tUSD per tx, anyone
 //   write <call|put> <strike> <unitAda> <expiry> <units>
 //   earn  <call|put> <strike> <unitAda> <expiry> <units> <price> [ada|tusd]
 //   list  <seriesId> <units> <price> [ada|tusd]
@@ -202,13 +202,12 @@ async function deploy(feeBps: bigint): Promise<void> {
   if (await topupOnDevnet(provider, address, "10000")) console.log("Funded from the devnet faucet.");
   const ctx = { provider, address };
 
-  const tusd = await mintTestToken({ provider, network, wallet, amount: 1_000_000n * BASE });
-  await send(ctx, `Minted 1,000,000 ${TUSD_NAME} (${tusd.unit}).`, tusd.built);
-
-  const params: SwornParams = { paused: false, feeBps, feeAddress: address, quoteAssets: [tusd.unit] };
+  // tUSD needs no deploy: its faucet policy is the same on every network.
+  const quote = tusdUnit();
+  const params: SwornParams = { paused: false, feeBps, feeAddress: address, quoteAssets: [quote] };
   const { built, deployment } = await launchSettings({ provider, network, wallet, params });
   await send(ctx, `Settings launched: fee ${Number(feeBps) / 100}% to ${address}.`, built);
-  saveDeployment({ settings: deployment, quote: tusd.unit }, file);
+  saveDeployment({ settings: deployment, quote }, file);
   console.log(`Saved ${file}.`);
 }
 
@@ -216,7 +215,7 @@ async function mintTusd(amount: string, to?: string): Promise<void> {
   const env = requireEnv();
   const { wallet, provider } = await createWalletFromEnv(env);
   const network = await resolveNetwork(env, provider);
-  const { built, unit } = await mintTestToken({ provider, network, wallet, amount: units6(amount), to });
+  const { built, unit } = await mintTestDollars({ provider, network, wallet, amount: units6(amount), to });
   await send({ provider, address: await wallet.getChangeAddress() }, `Minted ${amount} ${TUSD_NAME} (${unit}).`, built);
 }
 

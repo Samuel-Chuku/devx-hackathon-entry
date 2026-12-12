@@ -148,7 +148,8 @@ ListingDatum {
   - `seller_payout` receives ≥ `price - fee` of `price_asset`, tagged with the listing's `OutputReference`;
   - remaining tokens continue at the listing address with an identical datum, or the listing closes when empty. Blocked when paused.
   - Launch rate: `fee_bps = 1000` (10% of premium). Rate and recipient live in Settings and change through propose → apply.
-  - *Found in step B (2026-12-12, pending OK):* every tagged payment is an output, so it needs its min-UTxO (~1 ADA). When the fee (or a small ADA price) is below that, the buyer pads the output up to it: the validators require "at least", and the padding lands at fee_address / seller_payout. At 10% that makes fills under ~10 ADA cost the buyer up to ~1 ADA extra.
+  - *Decided in step B (approved 2026-12-12):* every tagged payment is an output, so it needs its min-UTxO (~1 ADA). When the fee (or a small ADA price) is below that, the buyer pads the output up to it: the validators require "at least", and the padding lands at fee_address / seller_payout. **The web app enforces a minimum order of ~20 ADA premium** (so the 10% fee is at least ~2 ADA and needs no padding) **and shows the full cost before signing**: premium, fee, any padding, and the deposits (min-UTxO) the transaction locks or returns.
+  - *Mainnet item (not now):* waive the fee output when the fee is below a Settings minimum (a new `SwornParams` field, e.g. `min_fee`), so small fills need no padding at all.
   - *Clarifications made in step A (approved 2026-12-12):* **one listing per Fill transaction**, because the continuing listing output carries an identical, untagged datum that two identical listings could share; when a listing closes, `seller_payout` also gets back the listing's lovelace (otherwise the buyer would pocket the seller's min-ADA); the continuing listing keeps lovelace ≥ the input's and holds only the option tokens.
 - `Cancel`: seller signs; tokens go anywhere.
 - **Earn** = one transaction: Write (mint n) + List (n tokens) together.
@@ -176,7 +177,7 @@ Prototype mode: skipped. Note for later: positions and listings are independent 
 
 All state is on-chain. Queries (off-chain/web): positions by script address (filter datum `writer`); listings by listing address (group by `option` asset); options held by wallet (assets under `sworn_option` policy). No database. N+1: series details come from datums, never one call per token.
 
-*Found in step B (2026-12-12, pending Samuel's OK):*
+*Decided in step B (approved 2026-12-12):*
 - **Positions have no single script address**: each sits at (sworn_option, its writer's stake key). Market-wide they are listed by the script's **payment credential** (`addresses/script1…/utxos`), which Demeter serves (checked on preprod). Yaci Store (devnet) does not, so off-chain also queries one writer's Positions by their full address; the devnet e2e uses that.
 - **Listings sit at one address**: sworn_listing with **no stake part**, so the whole market is one query on any indexer. The cost: the listing's ~1.2 ADA min-UTxO is not staked to the seller while listed. The validator is unchanged (a continuing listing keeps the input's address, whatever it is).
 
@@ -236,13 +237,14 @@ UTxO model: every transition consumes a specific UTxO, so the same action cannot
 | Listing close returns min-ADA | listing fully filled, seller not paid the listing's lovelace → fail |
 | Pause | paused: Write and Fill fail; Exercise, Reclaim, Close, Cancel succeed |
 | Settings source | Settings reference input with the wrong policy/token → fail |
+| tUSD faucet | mint 1,000 tUSD + 1 base unit → fail; another token name, or a second name in the same mint → fail; 1,000 tUSD → ok; burn → ok |
 | Devnet e2e (`just test`) | write+list → fill → exercise (partial) → close → reclaim after expiry, for one call and one put, all balances asserted |
 
 ---
 
 ## 15. Deployment and rollback
 
-1. Deploy test quote token `tUSD` on preprod; document it as a stand-in for USDCx. *Step B (pending OK):* its policy is a native script requiring the deployer key's signature, not a one-shot, so the deployer can mint more tUSD for demo and judge wallets (`just mint-tusd`). It has no backing either way.
+1. Deploy test quote token `tUSD`, an **unbacked test stand-in for USDCx**. *Decided in step B (2026-12-12):* it is an **open test faucet**: the `tusd_faucet` minting policy (Aiken, in the blueprint, unparameterised so the policy id is the same on every network) lets **anyone** mint up to **1,000 tUSD (1,000,000,000 base units, 6 decimals) per transaction**, token name `tUSD` only; burns are unrestricted. The web app has a **"Get test dollars"** action; the README says it's an unbacked test stand-in for USDCx. Off-chain: `mintTestDollars`, `just mint-tusd`.
 2. Deploy Settings (`just deploy`, which also does step 1) with `{ paused: false, fee_bps: 1000, fee_address, quote_assets: [tUSD] }`.
 3. Publish `sworn_option` and `sworn_listing` as reference scripts; record addresses and policy IDs in the README.
 4. Create the treasury smart wallet (2-of-3) and do one fee sweep for the demo.

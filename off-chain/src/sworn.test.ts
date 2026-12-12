@@ -1,9 +1,12 @@
 import { deserializeAddress, serializeData } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
+import { mintTestDollars, TUSD_MAX_PER_TX, tusdPolicyId, tusdUnit } from "./testToken.js";
+
 import {
   addressData,
   bech32Encode,
+  bundledBlueprint,
   collateral,
   decodeListing,
   decodePosition,
@@ -201,5 +204,19 @@ describe.runIf(hasBundledBlueprint())("scripts from the bundled blueprint", () =
     expect(a.optionHash).not.toBe(a.listingHash);
     expect(b.optionHash).not.toBe(a.optionHash);
     expect(b.listingHash).not.toBe(a.listingHash);
+  });
+});
+
+describe.runIf(hasBundledBlueprint())("tUSD faucet", () => {
+  it("has one policy id on every network: the blueprint's tusd_faucet hash", () => {
+    const hash = (bundledBlueprint!.validators.find((v) => v.title === "tusd_faucet.tusd_faucet.mint") as { hash: string }).hash;
+    expect(tusdPolicyId()).toBe(hash);
+    expect(tusdUnit()).toBe(hash + "74555344"); // "tUSD"
+  });
+
+  it.each([0n, -1n, TUSD_MAX_PER_TX + 1n])("refuses to build a mint of %s base units", async (amount) => {
+    await expect(
+      mintTestDollars({ provider: undefined as never, network: "preprod", wallet: undefined as never, amount }),
+    ).rejects.toThrow(/per transaction/);
   });
 });

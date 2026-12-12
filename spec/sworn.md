@@ -25,6 +25,10 @@ shared rules in [`on-chain/lib/sworn/core.ak`](../on-chain/lib/sworn/core.ak).
   `series_id = blake2b_224(cbor(SeriesParams))`. Fungible per series.
 - **Underlying / quote**: any native asset; ADA is `("", "")`. The quote must be
   listed in `Settings.quote_assets` (preprod: `tUSD`, a stand-in for USDCx).
+- **tUSD**: an unbacked test stand-in for USDCx, 6 decimals. Policy =
+  `tusd_faucet` script hash (unparameterised: the same on every network);
+  token name `tUSD`. An open faucet: anyone may mint up to 1,000 tUSD per
+  transaction.
 - **Settings NFT**: contracts-library `settings_typed`, holding
   `ProtocolSettings { params: SwornParams }`.
 
@@ -121,6 +125,14 @@ inline `ListingDatum`; creating one needs no script.
 
 **`Cancel`**: seller signs. Never reads Settings.
 
+### `tusd_faucet` (mint, test token only)
+
+- Mints only the token name `tUSD`, and nothing else under its policy in the
+  same transaction.
+- Mint: `0 < quantity ≤ 1_000_000_000` (1,000 tUSD) per transaction.
+- Burn (negative quantity): always allowed.
+- Never deployed to mainnet; it backs nothing.
+
 ## Transactions
 
 | Transaction | Inputs | Mint | Outputs |
@@ -178,5 +190,5 @@ Every transaction that reads Settings carries it as a **reference input**.
   sworn_listing with no stake part, one address for the whole market.
 - Transactions are valid for at most 3 minutes (and end before expiry for
   Write and Exercise), inside every network's time horizon.
-- `tUSD` (6 decimals) is minted under a native-script policy signed by the
-  deployer key.
+- The web app enforces a minimum order of ~20 ADA premium and shows the full
+  cost (premium, fee, padding, deposits) before signing.
