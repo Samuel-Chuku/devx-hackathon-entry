@@ -42,3 +42,25 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   };
   return [theme, setTheme];
 }
+
+// The rail's collapsed state, kept the same way (components.md §1).
+const RAIL_KEY = "sworn.rail";
+
+export function useRail(): [boolean, (collapsed: boolean) => void] {
+  const [collapsed, setState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(RAIL_KEY) === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+  const set = (c: boolean) => {
+    setState(c);
+    try {
+      localStorage.setItem(RAIL_KEY, c ? "collapsed" : "expanded");
+    } catch {
+      // private mode: lasts for this visit
+    }
+  };
+  return [collapsed, set];
+}

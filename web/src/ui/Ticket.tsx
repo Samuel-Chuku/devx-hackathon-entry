@@ -38,53 +38,56 @@ export function Ticket(props: {
 }) {
   return (
     <section className="sw-ticket" aria-label={props.label ?? "Payoff ticket"}>
-      <div className="sw-ticket__head">
-        <Pill tone={props.kind}>{props.kind === "call" ? "Call" : "Put"}</Pill>
-        <span className="sw-ticket__pair">ADA / tUSD</span>
-        {props.status && <Pill tone={props.status.tone}>{props.status.text}</Pill>}
-      </div>
-
-      <p className="sw-ticket__sentence">{props.sentence}</p>
-
-      <div>
-        <div className="sw-ticket__herolabel">{props.heroLabel}</div>
-        <Amount size="hero" value={props.hero.value} unit={props.hero.unit} promise={props.heroLive} />
-      </div>
-
-      <div>
-        <div className="sw-terms">
-          <div>
-            <div className="sw-terms__label">Strike</div>
-            <div className="sw-terms__value">{props.terms.strike}</div>
-          </div>
-          <div>
-            <div className="sw-terms__label">Expiry</div>
-            <div className="sw-terms__value">{props.terms.expiry}</div>
-          </div>
-          <div>
-            <div className="sw-terms__label">Size</div>
-            <div className="sw-terms__value">{props.terms.size}</div>
-          </div>
+      <div className="sw-ticket__body">
+        <div className="sw-ticket__head">
+          <Pill tone={props.kind}>{props.kind === "call" ? "Call" : "Put"}</Pill>
+          <span className="sw-ticket__pair">ADA / tUSD</span>
+          {props.status && <Pill tone={props.status.tone}>{props.status.text}</Pill>}
         </div>
-        <ExpiryBar from={props.expiry.from} expiry={props.expiry.at} state={props.expiry.state} />
+
+        <p className="sw-ticket__sentence">{props.sentence}</p>
+
+        <div>
+          <div className="sw-ticket__herolabel">{props.heroLabel}</div>
+          <Amount size="hero" value={props.hero.value} unit={props.hero.unit} promise={props.heroLive} />
+        </div>
+
+        <div>
+          <div className="sw-terms">
+            <div>
+              <div className="sw-terms__label">Strike</div>
+              <div className="sw-terms__value">{props.terms.strike}</div>
+            </div>
+            <div>
+              <div className="sw-terms__label">Expiry</div>
+              <div className="sw-terms__value">{props.terms.expiry}</div>
+            </div>
+            <div>
+              <div className="sw-terms__label">Size</div>
+              <div className="sw-terms__value">{props.terms.size}</div>
+            </div>
+          </div>
+          <ExpiryBar from={props.expiry.from} expiry={props.expiry.at} state={props.expiry.state} />
+        </div>
+
+        <div className="sw-ticket__well">
+          <PayoffChart {...props.chart} />
+        </div>
+
+        <div>
+          <Facts rows={props.facts} />
+          {props.feeLine && <div className="sw-ticket__fee">{props.feeLine}</div>}
+        </div>
+
+        {props.inputs && (
+          <fieldset className="sw-ticket__inputs" disabled={props.inputsLocked}>
+            {props.inputs}
+          </fieldset>
+        )}
       </div>
 
-      <div className="sw-ticket__well">
-        <PayoffChart {...props.chart} />
-      </div>
-
-      <div>
-        <Facts rows={props.facts} />
-        {props.feeLine && <div className="sw-ticket__fee">{props.feeLine}</div>}
-      </div>
-
-      {props.inputs && (
-        <fieldset className="sw-ticket__inputs" disabled={props.inputsLocked}>
-          {props.inputs}
-        </fieldset>
-      )}
-
-      {props.action}
+      {/* Pinned: the promise action is always reachable without scrolling the page. */}
+      <div className="sw-ticket__foot">{props.action}</div>
     </section>
   );
 }

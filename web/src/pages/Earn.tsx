@@ -8,11 +8,13 @@ import { MIN_ORDER, QUOTE } from "../chain";
 import { labelled } from "../cost";
 import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usd, usdFine } from "../format";
 import { useMarket } from "../market";
+import { useMine } from "../mine";
 import { useAdaPrice } from "../price";
 import { PageHead, useShell } from "../shell/Shell";
 import { AmountInput, Button, Chips, Field } from "../ui/controls";
-import { Card, KpiStrip, LoadingNum } from "../ui/display";
-import { Check, Wallet } from "../ui/icons";
+import { ChoiceCards, StatBlock } from "../ui/cards";
+import { Amount, Card, KpiStrip, LoadingNum } from "../ui/display";
+import { ChartPie, Check, HandCoins, Umbrella, Wallet } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
@@ -53,6 +55,7 @@ export function Earn() {
   const { contract, settings, address, hasStakeKey, balances } = useWallet();
   const { openWallet } = useShell();
   const market = useMarket();
+  const mine = useMine(market);
   const price = useAdaPrice();
 
   const [sizeText, setSizeText] = useState("1000");
@@ -147,6 +150,64 @@ export function Earn() {
           title="Get paid on ADA you hold"
           sub="Write a covered call: lock ADA, list options on it, and collect the premium as they sell. Your ADA keeps staking the whole time."
         />
+        <ChoiceCards selected="earn" />
+        <div className="sw-stats">
+          <StatBlock
+            icon={<ChartPie size={16} />}
+            label="Locked now"
+            value={
+              !mine ? (
+                "—"
+              ) : mine.loading ? (
+                <LoadingNum />
+              ) : (
+                // Orange only when it is collateral of this wallet's live positions.
+                <Amount size="lg" value={mine.lockedAda} unit="ADA" minDec={0} promise={mine.livePositions > 0} />
+              )
+            }
+            foot={
+              !mine
+                ? "Connect a wallet to see yours"
+                : mine.loading
+                  ? "Reading the chain…"
+                  : mine.livePositions === 0
+                    ? "Nothing sworn yet"
+                    : `${mine.livePositions} live position${mine.livePositions === 1 ? "" : "s"}${mine.lockedTusd > 0n ? ` · ${amt(mine.lockedTusd, "tUSD", 0)} in puts` : ""}`
+            }
+          />
+          <StatBlock
+            tint="call"
+            icon={<HandCoins size={16} />}
+            label="Premium earned"
+            value={
+              !mine ? "—" : mine.loading ? <LoadingNum /> : <Amount size="lg" value={mine.earnedAda} unit="ADA" />
+            }
+            foot={
+              !mine
+                ? "Connect a wallet to see yours"
+                : mine.loading
+                  ? "Reading the chain…"
+                  : `Paid to you by buyers${mine.earnedTusd > 0n ? ` · ${amt(mine.earnedTusd, "tUSD")}` : ""}, last 25 transactions`
+            }
+          />
+          <StatBlock
+            tint="put"
+            icon={<Umbrella size={16} />}
+            label="Protection held"
+            value={
+              !mine ? "—" : mine.loading ? <LoadingNum /> : <Amount size="lg" value={mine.putsCoverAda} unit="ADA" minDec={0} />
+            }
+            foot={
+              !mine
+                ? "Connect a wallet to see yours"
+                : mine.loading
+                  ? "Reading the chain…"
+                  : mine.puts === 0n
+                    ? "No live puts held"
+                    : `${mine.puts.toString()} live put${mine.puts === 1n ? "" : "s"}`
+            }
+          />
+        </div>
         <KpiStrip
           items={[
             { label: "ADA locked in calls", value: market.loading ? <LoadingNum /> : amt(kpis.lockedAda, "ADA", 0) },

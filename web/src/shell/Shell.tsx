@@ -7,10 +7,24 @@ import { keyMissing, NETWORK, provider, QUOTE } from "../chain";
 import { amt, shortAddr } from "../format";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Notice } from "../ui/display";
-import { Briefcase, Copy, Droplets, ExternalLink, LayoutGrid, Moon, ShieldCheck, Sun, TrendingUp, Wallet, X } from "../ui/icons";
+import {
+  BadgeDollarSign,
+  ChartCandlestick,
+  ChartPie,
+  Copy,
+  ExternalLink,
+  HandCoins,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  Umbrella,
+  Wallet,
+  X,
+} from "../ui/icons";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
-import { useTheme } from "./theme";
+import { useRail, useTheme } from "./theme";
 
 // The app shell (components.md §1): the always-dark rail (logo, four pages,
 // "Get test dollars", network), the top bar (page title, theme switch,
@@ -18,10 +32,10 @@ import { useTheme } from "./theme";
 // becomes a bottom tab bar.
 
 export const PAGES = [
-  { id: "earn", title: "Earn", Icon: TrendingUp },
-  { id: "protect", title: "Protect", Icon: ShieldCheck },
-  { id: "market", title: "Market", Icon: LayoutGrid },
-  { id: "portfolio", title: "Portfolio", Icon: Briefcase },
+  { id: "earn", title: "Earn", Icon: HandCoins },
+  { id: "protect", title: "Protect", Icon: Umbrella },
+  { id: "market", title: "Market", Icon: ChartCandlestick },
+  { id: "portfolio", title: "Portfolio", Icon: ChartPie },
 ] as const;
 export type PageId = (typeof PAGES)[number]["id"];
 
@@ -33,11 +47,18 @@ export const useShell = () => useContext(ShellCtx);
 export function Shell({ page, children }: { page: PageId; children: ReactNode }) {
   const [faucet, setFaucet] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [collapsed, setCollapsed] = useRail();
   const title = PAGES.find((p) => p.id === page)!.title;
   return (
     <ShellCtx.Provider value={{ openFaucet: () => setFaucet(true), openWallet: () => setPicker(true) }}>
-      <div className="sw-app">
-        <Rail page={page} faucetOpen={faucet} onFaucet={() => setFaucet((f) => !f)} />
+      <div className={`sw-app${collapsed ? " sw-app--collapsed" : ""}`}>
+        <Rail
+          page={page}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed(!collapsed)}
+          faucetOpen={faucet}
+          onFaucet={() => setFaucet((f) => !f)}
+        />
         <div className="sw-main">
           <header className="sw-topbar">
             <div className="sw-topbar__title">{title}</div>
@@ -59,28 +80,56 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
   );
 }
 
-function Rail({ page, faucetOpen, onFaucet }: { page: PageId; faucetOpen: boolean; onFaucet: () => void }) {
+function Rail({
+  page,
+  collapsed,
+  onToggle,
+  faucetOpen,
+  onFaucet,
+}: {
+  page: PageId;
+  collapsed: boolean;
+  onToggle: () => void;
+  faucetOpen: boolean;
+  onFaucet: () => void;
+}) {
+  // Collapsed, each label becomes a dark tag shown on hover or focus.
   return (
     <nav className="sw-rail" aria-label="Sworn">
-      <a className="sw-rail__logo" href="#earn" aria-label="Sworn, Earn">
-        <img src="/brand/logo-mark.svg" alt="" width={28} height={28} />
-        <span className="sw-rail__word">sworn</span>
-      </a>
+      <div className="sw-rail__top">
+        <a className="sw-rail__logo" href="#earn" aria-label="Sworn, Earn">
+          <img src="/brand/logo-mark.svg" alt="" width={28} height={28} />
+          <span className="sw-rail__word">sworn</span>
+        </a>
+        <button
+          type="button"
+          className="sw-rail__toggle"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+        >
+          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          <span className="sw-rail__label">{collapsed ? "Expand sidebar" : "Collapse sidebar"}</span>
+        </button>
+      </div>
       <div className="sw-rail__nav">
         {PAGES.map(({ id, title, Icon }) => (
           <a key={id} className="sw-rail__item" href={`#${id}`} aria-current={id === page ? "page" : undefined}>
             <Icon />
-            {title}
+            <span className="sw-rail__label">{title}</span>
           </a>
         ))}
       </div>
       <div className="sw-rail__foot">
         <button type="button" className="sw-rail__item" aria-expanded={faucetOpen} onClick={onFaucet}>
-          <Droplets />
-          Get test dollars
+          <BadgeDollarSign />
+          <span className="sw-rail__label">Get test dollars</span>
         </button>
         <div className="sw-rail__divider" />
-        <div className="sw-rail__net">Preprod</div>
+        <div className="sw-rail__net" tabIndex={collapsed ? 0 : -1} aria-label="Network: Preprod">
+          <span className="sw-rail__netdot" aria-hidden="true" />
+          <span className="sw-rail__label">Preprod</span>
+        </div>
       </div>
     </nav>
   );
@@ -222,7 +271,7 @@ function WalletPill({
               onFaucet();
             }}
           >
-            <Droplets />
+            <BadgeDollarSign />
             Get test dollars
           </button>
           <button
@@ -265,7 +314,7 @@ function Faucet({ open, onClose }: { open: boolean; onClose: () => void }) {
           <p>Wallet: {amt(balances.get(QUOTE) ?? 0n, "tUSD")}</p>
           <TxAction
             label="Get test dollars"
-            icon={<Droplets />}
+            icon={<BadgeDollarSign />}
             variant="ink"
             size="lg"
             build={async () =>

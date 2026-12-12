@@ -1,10 +1,17 @@
 /* The Payoff ticket (components.md §8) and its payoff chart (§10.1). */
 
 .sw-ticket {
-  box-sizing: border-box; width: 440px; max-width: 100%;
-  background: var(--sw-surface); border: var(--sw-hair); border-radius: var(--sw-r-xl); padding: var(--sw-6);
-  display: grid; gap: var(--sw-5); align-content: start;
+  box-sizing: border-box; width: var(--sw-ticket-w); max-width: 100%;
+  background: var(--sw-surface); border: var(--sw-hair); border-radius: var(--sw-r-xl);
+  display: flex; flex-direction: column; overflow: hidden;
 }
+/* The body scrolls inside the ticket; the promise action stays pinned below it. */
+.sw-ticket__body {
+  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--sw-line) transparent;
+  padding: var(--sw-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sw-5); align-content: start;
+}
+.sw-ticket__foot { flex: none; padding: var(--sw-4) var(--sw-6) var(--sw-6); border-top: var(--sw-hair); background: var(--sw-surface); }
 .sw-ticket__head { display: flex; align-items: center; gap: var(--sw-2); min-height: 24px; }
 .sw-ticket__pair { font: var(--sw-w-bold) var(--sw-t-body)/1 var(--sw-font); color: var(--sw-ink); }
 .sw-ticket__head > :last-child:not(:first-child):not(.sw-ticket__pair) { margin-left: auto; }
@@ -24,14 +31,15 @@
 .sw-ticket fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 .sw-ticket fieldset:disabled { opacity: .6; }
 
-/* page grid: content | ticket */
-.sw-tradegrid { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: var(--sw-6); align-items: start; }
-.sw-tradegrid > .sw-ticket { position: sticky; top: 96px; }
+/* page grid: content | ticket (1fr 460, gap 24), filling the space beside the rail */
+.sw-tradegrid { display: grid; grid-template-columns: minmax(0, 1fr) var(--sw-ticket-w); gap: var(--sw-6); align-items: start; }
+.sw-tradegrid > .sw-ticket { position: sticky; top: 88px; max-height: calc(100vh - 112px); }
 
 @media (max-width: 959px) {
   .sw-tradegrid { grid-template-columns: minmax(0, 1fr); }
-  .sw-tradegrid > .sw-ticket { position: static; width: 100%; order: -1; }
+  .sw-tradegrid > .sw-ticket { position: static; width: 100%; max-height: none; order: -1; }
   .sw-ticket { width: 100%; }
+  .sw-ticket__body { overflow: visible; }
 }
 
 /* payoff chart */
@@ -53,6 +61,5 @@
 .sw-tagbg { fill: var(--sw-tag-bg); }
 .sw-tagtext { font: var(--sw-w-bold) var(--sw-t-small) var(--sw-font); fill: var(--sw-tag-ink); font-variant-numeric: tabular-nums; }
 
-/* The ticket's single column must be allowed to shrink below the chart's last width. */
-.sw-ticket { grid-template-columns: minmax(0, 1fr); }
+/* The chart must be allowed to shrink below its last measured width. */
 .sw-payoff { min-width: 0; overflow: hidden; }

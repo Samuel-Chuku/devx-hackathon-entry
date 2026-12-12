@@ -15,7 +15,7 @@ const SET = { earn, empty, exercise, faucet, market, protect, sealed, wallet } a
 export type IllustrationName = keyof typeof SET;
 
 /** Sizes from components.md §18: 160×120 (empty states), 96×72 (tx done), 150×112 (cards). */
-export function Illustration({ name, width, height }: { name: IllustrationName; width: number; height: number }) {
+export function Illustration({ name, width, height }: { name: IllustrationName; width: number | string; height: number | string }) {
   return (
     <span
       className="sw-illo"

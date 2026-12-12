@@ -6,22 +6,24 @@ import {
   ArrowDownLeft as L_ArrowDownLeft,
   ArrowLeft as L_ArrowLeft,
   ArrowUpRight as L_ArrowUpRight,
-  Briefcase as L_Briefcase,
+  BadgeDollarSign as L_BadgeDollarSign,
+  ChartCandlestick as L_ChartCandlestick,
+  ChartPie as L_ChartPie,
   Check as L_Check,
   ChevronDown as L_ChevronDown,
   ChevronRight as L_ChevronRight,
   Clock as L_Clock,
   Copy as L_Copy,
-  Droplets as L_Droplets,
   ExternalLink as L_ExternalLink,
   Filter as L_Filter,
+  HandCoins as L_HandCoins,
   Info as L_Info,
-  LayoutGrid as L_LayoutGrid,
   Moon as L_Moon,
+  PanelLeftClose as L_PanelLeftClose,
+  PanelLeftOpen as L_PanelLeftOpen,
   Search as L_Search,
-  ShieldCheck as L_ShieldCheck,
   Sun as L_Sun,
-  TrendingUp as L_TrendingUp,
+  Umbrella as L_Umbrella,
   Wallet as L_Wallet,
   X as L_X,
 } from "lucide-react";
@@ -39,21 +41,29 @@ export const AlertTriangle = wrap(L_AlertTriangle);
 export const ArrowDownLeft = wrap(L_ArrowDownLeft);
 export const ArrowLeft = wrap(L_ArrowLeft);
 export const ArrowUpRight = wrap(L_ArrowUpRight);
-export const Briefcase = wrap(L_Briefcase);
+/** Get test dollars */
+export const BadgeDollarSign = wrap(L_BadgeDollarSign);
+/** Market */
+export const ChartCandlestick = wrap(L_ChartCandlestick);
+/** Portfolio */
+export const ChartPie = wrap(L_ChartPie);
 export const Check = wrap(L_Check);
 export const ChevronDown = wrap(L_ChevronDown);
 export const ChevronRight = wrap(L_ChevronRight);
 export const Clock = wrap(L_Clock);
 export const Copy = wrap(L_Copy);
-export const Droplets = wrap(L_Droplets);
 export const ExternalLink = wrap(L_ExternalLink);
 export const Filter = wrap(L_Filter);
+/** Earn */
+export const HandCoins = wrap(L_HandCoins);
 export const Info = wrap(L_Info);
-export const LayoutGrid = wrap(L_LayoutGrid);
 export const Moon = wrap(L_Moon);
+/** Rail toggle */
+export const PanelLeftClose = wrap(L_PanelLeftClose);
+export const PanelLeftOpen = wrap(L_PanelLeftOpen);
 export const Search = wrap(L_Search);
-export const ShieldCheck = wrap(L_ShieldCheck);
 export const Sun = wrap(L_Sun);
-export const TrendingUp = wrap(L_TrendingUp);
+/** Protect */
+export const Umbrella = wrap(L_Umbrella);
 export const Wallet = wrap(L_Wallet);
 export const X = wrap(L_X);
