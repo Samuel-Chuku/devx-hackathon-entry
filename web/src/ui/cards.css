@@ -31,7 +31,9 @@
 
 /* Stat blocks */
 .sw-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sw-4); }
-@media (max-width: 639px) { .sw-stats { grid-template-columns: minmax(0, 1fr); } }
+.sw-stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1279px) { .sw-stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .sw-stats, .sw-stats--4 { grid-template-columns: minmax(0, 1fr); } }
 .sw-stat {
   min-height: 140px; box-sizing: border-box; padding: var(--sw-5) var(--sw-6); border-radius: var(--sw-r-lg);
   background: var(--sw-surface); display: flex; flex-direction: column; color: var(--sw-ink); min-width: 0;

@@ -43,6 +43,7 @@ export function Amount({
   size = "md",
   promise,
   pending,
+  closed,
   minDec = 2,
 }: {
   value: bigint;
@@ -50,11 +51,13 @@ export function Amount({
   size?: "hero" | "xl" | "lg" | "md";
   promise?: boolean;
   pending?: boolean;
+  /** Expired or reclaimed: the orange goes out, ink-3. */
+  closed?: boolean;
   minDec?: number;
 }) {
   const p = amountParts(value, minDec);
   return (
-    <span className={`sw-amt sw-amt--${size}${promise ? " sw-amt--promise" : ""}${pending ? " sw-amt--pending" : ""}`}>
+    <span className={`sw-amt sw-amt--${size}${promise ? " sw-amt--promise" : ""}${pending ? " sw-amt--pending" : ""}${closed ? " sw-amt--closed" : ""}`}>
       <span className="sw-amt__int">
         {p.neg ? "−" : ""}
         {p.int}
@@ -137,6 +140,27 @@ export function ExpiryBar({ from, expiry, state }: { from?: number; expiry: bigi
       >
         <div className={`sw-expiry__fill sw-expiry__fill--${state}`} style={{ width: `${shown * 100}%` }} />
       </div>
+    </div>
+  );
+}
+
+/** Table-size expiry bar (§11): 120px track, countdown under it. */
+export function ExpiryMini({ from, expiry, state }: { from?: number; expiry: bigint | number; state: PromiseState }) {
+  const now = useMinute();
+  const end = Number(expiry);
+  const frac =
+    state === "exercised" || state === "closed"
+      ? 1
+      : from === undefined
+        ? 0
+        : Math.min(1, Math.max(0, (now - from) / Math.max(1, end - from)));
+  const text = state === "closed" ? `Expired ${dayText(end)}` : state === "exercised" ? "Exercised" : leftText(end, now);
+  return (
+    <div className="sw-expiry-mini">
+      <div className="sw-expiry__track" role="progressbar" aria-label="Time to expiry" aria-valuenow={Math.round(frac * 100)}>
+        <div className={`sw-expiry__fill sw-expiry__fill--${state}`} style={{ width: `${frac * 100}%` }} />
+      </div>
+      <div className={`sw-expiry-mini__text${state === "expiring" ? " sw-expiry-mini__text--expiring" : ""}`}>{text}</div>
     </div>
   );
 }

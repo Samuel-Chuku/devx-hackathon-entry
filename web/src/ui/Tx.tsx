@@ -9,10 +9,10 @@ import { amt } from "../format";
 import { useWallet } from "../wallet";
 import { Button } from "./controls";
 import { type FactRow, Facts } from "./display";
+import { AlertTriangle, ArrowUpRight, Check, Clock } from "./icons";
+import { Illustration } from "./Illustration";
 
 export type { FactRow };
-import { AlertTriangle, Check, Clock } from "./icons";
-import { Illustration } from "./Illustration";
 
 // Every signing action goes through one flow (design §12, sworn-ui §12–13):
 //   1. Review: build the transaction (scripts evaluated now, so a broken rule
@@ -23,7 +23,10 @@ import { Illustration } from "./Illustration";
 //      Done or Failed, in the card that started it. Never a toast.
 // Only one transaction at a time: until it confirms, the wallet still lists
 // the coins it spends, so a second one built meanwhile would be refused.
-
+//
+// useTx gives the trigger button and the result region separately, so a
+// table can put the button in its row and the region in a row beneath it.
+// TxAction composes the two for tickets and panels.
 
 type Phase =
   | { kind: "idle" }
@@ -35,28 +38,27 @@ type Phase =
   | { kind: "done"; txHash: string; text: ReactNode }
   | { kind: "failed"; message: string; txHash?: string };
 
-export function TxAction(props: {
-  /** Verb + object: "Lock & list", "Get test dollars". */
+export type TxProps = {
+  /** Verb + object: "Lock & list", "Exercise 2", "Reclaim 1,000 ADA". */
   label: string;
   icon?: ReactNode;
   variant?: "promise" | "ink" | "white";
   size?: "xl" | "lg" | "md" | "sm";
   block?: boolean;
-  /** Under the button while idle (ticket: "Signed in your wallet…"). */
-  caption?: ReactNode;
-  /** When set the action is unavailable; shown as the caption. */
+  /** When set the action is unavailable, and this says why. */
   disabledReason?: string;
   build: () => Promise<BuiltTx>;
   /** What this transaction does, shown above the wallet totals in the review. */
   details?: (built: BuiltTx) => FactRow[];
   /** One sentence of what is now true, for the Done region. */
   doneText: (built: BuiltTx) => ReactNode;
-  /** Illustration for the Done region (sealed by default, exercise for exercises). */
   doneArt?: "sealed" | "exercise" | "none";
   onDone?: () => void;
   /** Called when a review opens or closes, so a ticket can lock its inputs. */
   onReviewing?: (reviewing: boolean) => void;
-}) {
+};
+
+export function useTx(props: TxProps) {
   const { addresses, refresh, pending, epoch, begin, settle } = useWallet();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const set = (p: Phase) => {
@@ -101,35 +103,9 @@ export function TxAction(props: {
   const blocked = pending !== undefined && !mine;
   const variant = props.variant ?? "promise";
   const size = props.size ?? "xl";
-  const block = props.block ?? true;
-
-  // Review: the full cost, then the split pair (Cancel | Sign).
-  if (phase.kind === "review") {
-    const stale = phase.epoch !== epoch;
-    return (
-      <div className="sw-tx">
-        <div className="sw-txr sw-txr--review" aria-live="polite">
-          <div className="sw-txr__title">Before you sign</div>
-          <Facts rows={[...(props.details?.(phase.built) ?? []), ...totals(phase.built, addresses)]} />
-        </div>
-        <div className="sw-pair">
-          <Button size={size === "xl" ? "lg" : size} onClick={() => set({ kind: "idle" })}>
-            Cancel
-          </Button>
-          {stale ? (
-            <Button variant="ink" size={size === "xl" ? "lg" : size} onClick={review}>
-              Review again
-            </Button>
-          ) : (
-            <Button variant={variant} size={size === "xl" ? "lg" : size} disabled={blocked} onClick={() => sign(phase.built)}>
-              Sign in wallet
-            </Button>
-          )}
-        </div>
-        {stale && <div className="sw-tx__caption">Your wallet changed since this review was built.</div>}
-      </div>
-    );
-  }
+  const pairSize = size === "xl" ? "lg" : size;
+  const reason = blocked ? "Your last transaction is still confirming. This unlocks when it lands." : props.disabledReason;
+  const busy = phase.kind === "building" || mine;
 
   const label =
     phase.kind === "building"
@@ -141,39 +117,84 @@ export function TxAction(props: {
           : phase.kind === "waiting"
             ? "Confirming…"
             : props.label;
-  const busy = phase.kind === "building" || mine;
-  const reason = blocked ? "Your last transaction is still confirming. This unlocks when it lands." : props.disabledReason;
 
+  const button = (
+    <Button
+      variant={variant}
+      size={size}
+      block={props.block ?? true}
+      busy={busy}
+      disabled={busy || !!reason || phase.kind === "review"}
+      title={reason}
+      onClick={review}
+    >
+      {!busy && props.icon}
+      {label}
+    </Button>
+  );
+
+  let region: ReactNode = null;
+  if (phase.kind === "review") {
+    const stale = phase.epoch !== epoch;
+    region = (
+      <div className="sw-tx">
+        <div className="sw-txr sw-txr--review" aria-live="polite">
+          <div className="sw-txr__title">Before you sign: {props.label}</div>
+          <Facts rows={[...(props.details?.(phase.built) ?? []), ...totals(phase.built, addresses)]} />
+        </div>
+        <div className="sw-pair">
+          <Button size={pairSize} onClick={() => set({ kind: "idle" })}>
+            Cancel
+          </Button>
+          {stale ? (
+            <Button variant="ink" size={pairSize} onClick={review}>
+              Review again
+            </Button>
+          ) : (
+            <Button variant={variant} size={pairSize} disabled={blocked} onClick={() => sign(phase.built)}>
+              Sign in wallet
+            </Button>
+          )}
+        </div>
+        {stale && <div className="sw-tx__caption">Your wallet changed since this review was built.</div>}
+      </div>
+    );
+  } else if (phase.kind === "waiting") {
+    region = (
+      <Region kind="pending" txHash={phase.txHash}>
+        Confirming on preprod… usually 20–40s.
+      </Region>
+    );
+  } else if (phase.kind === "done") {
+    region = (
+      <Region kind="done" txHash={phase.txHash} art={props.doneArt ?? "sealed"} onClose={() => set({ kind: "idle" })}>
+        {phase.text}
+      </Region>
+    );
+  } else if (phase.kind === "failed") {
+    region = (
+      <Region kind="failed" txHash={phase.txHash} onClose={() => set({ kind: "idle" })}>
+        {phase.message}
+      </Region>
+    );
+  }
+
+  return { phase: phase.kind, button, region, reason, reviewing: phase.kind === "review" };
+}
+
+/** Button, then the review / result region or a caption, stacked (tickets, panels). */
+export function TxAction(props: TxProps & { caption?: ReactNode }) {
+  const tx = useTx(props);
+  if (tx.reviewing) return <div className="sw-tx">{tx.region}</div>;
   return (
     <div className="sw-tx">
-      <Button
-        variant={variant}
-        size={size}
-        block={block}
-        busy={busy}
-        disabled={busy || !!reason}
-        onClick={review}
-      >
-        {!busy && props.icon}
-        {label}
-      </Button>
-      {phase.kind === "waiting" ? (
-        <Region kind="pending" txHash={phase.txHash}>
-          Confirming on preprod… usually 20–40s.
-        </Region>
-      ) : phase.kind === "done" ? (
-        <Region kind="done" txHash={phase.txHash} art={props.doneArt ?? "sealed"}>
-          {phase.text}
-        </Region>
-      ) : phase.kind === "failed" ? (
-        <Region kind="failed" txHash={phase.txHash}>
-          {phase.message}
-        </Region>
-      ) : reason ? (
-        <div className="sw-tx__caption">{reason}</div>
-      ) : props.caption ? (
-        <div className="sw-tx__caption">{props.caption}</div>
-      ) : null}
+      {tx.button}
+      {tx.region ??
+        (tx.reason ? (
+          <div className="sw-tx__caption">{tx.reason}</div>
+        ) : props.caption ? (
+          <div className="sw-tx__caption">{props.caption}</div>
+        ) : null)}
     </div>
   );
 }
@@ -182,11 +203,13 @@ function Region({
   kind,
   txHash,
   art,
+  onClose,
   children,
 }: {
   kind: "pending" | "done" | "failed";
   txHash?: string;
   art?: "sealed" | "exercise" | "none";
+  onClose?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -203,13 +226,18 @@ function Region({
         )}
         <div className="sw-txr__body">
           {children}
-          {txHash && (
-            <div className="sw-txr__links">
+          <div className="sw-txr__links">
+            {txHash && (
               <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(txHash)} target="_blank" rel="noreferrer">
-                View tx ↗
+                View tx <ArrowUpRight size={14} />
               </a>
-            </div>
-          )}
+            )}
+            {onClose && (
+              <button type="button" className="sw-btn sw-btn--ghost sw-btn--sm" onClick={onClose}>
+                Dismiss
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -239,6 +267,7 @@ export function errorText(e: unknown, submitted = false): string {
     return "The network refused this transaction: its coins were already spent by one that had not confirmed yet. Nothing was sent. Try again.";
   }
   if (/provider unavailable/i.test(m)) return "Demeter did not answer in time. Nothing was sent. Try again.";
-  if (submitted) return `${m.split("\n")[0]!.slice(0, 160)} It may still confirm: check the explorer before trying again.`;
-  return `${m.split("\n")[0]!.slice(0, 240)}${/[.!?]$/.test(m.split("\n")[0]!.slice(0, 240)) ? "" : "."} Nothing was sent.`;
+  const first = m.split("\n")[0]!.slice(0, 240);
+  if (submitted) return `${first.slice(0, 160)} It may still confirm: check the explorer before trying again.`;
+  return `${first}${/[.!?]$/.test(first) ? "" : "."} Nothing was sent.`;
 }

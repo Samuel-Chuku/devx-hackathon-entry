@@ -192,6 +192,10 @@ function WalletPill({
   const { installed, wallet, walletName, address, balances, connect, disconnect, error } = useWallet();
   const ref = useDismiss(picker, () => setPicker(false));
   const [copied, setCopied] = useState(false);
+  // Close the picker once a wallet connects (it would otherwise reopen as the menu).
+  useEffect(() => {
+    if (wallet) setPicker(false);
+  }, [wallet, setPicker]);
 
   if (!wallet || !address) {
     return (

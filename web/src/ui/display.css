@@ -70,3 +70,8 @@
   .sw-kpis { padding: var(--sw-2) 0; }
   .sw-kpi { flex: 1 1 50%; border-left: none; padding: var(--sw-3) var(--sw-5); }
 }
+
+.sw-amt--closed .sw-amt__int, .sw-amt--closed .sw-amt__dec { color: var(--sw-ink-3); }
+.sw-expiry-mini { width: 120px; margin-left: auto; }
+.sw-expiry-mini__text { margin-top: var(--sw-1); font: var(--sw-w-med) var(--sw-t-small)/1.2 var(--sw-font); color: var(--sw-ink-2); text-align: right; }
+.sw-expiry-mini__text--expiring { color: var(--sw-promise-text); }

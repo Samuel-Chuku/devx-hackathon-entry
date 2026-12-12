@@ -106,7 +106,7 @@
   --sw-rail-w:   240px;
   --sw-rail-w-collapsed: 72px; /* icons only, labels as tags on hover/focus */
   --sw-topbar-h: 64px;
-  --sw-max:      1600px;
+  --sw-max:      1780px;
   --sw-ticket-w: 460px;       /* the Payoff ticket column */
   --sw-gutter:   24px;
   --sw-focus:    0 0 0 2px var(--sw-surface), 0 0 0 4px var(--sw-promise);

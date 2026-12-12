@@ -1,201 +1,611 @@
-import { useEffect, useState } from "react";
-import { type PositionUtxo, type Series, collateral, delivery, paymentKeyHashOf, seriesId } from "sworn-off-chain";
+import "./pages.css";
+import "../ui/table.css";
 
-import { MIN_ORDER, QUOTE, read } from "../chain";
-import { parse6, show } from "../format";
-import { type Market, useMarket } from "../market";
-import { seriesText } from "../SeriesText";
-import { TxFlow } from "../TxFlow";
+import { type ReactNode, useState } from "react";
+import { collateral, delivery, type PositionUtxo, type Series, seriesId } from "sworn-off-chain";
+
+import { explorer, QUOTE } from "../chain";
+import { amt, dayText, strikeUsd } from "../format";
+import { type PromiseEvent, useTxTimes } from "../history";
+import { type MarketListing, useMarket } from "../market";
+import { type Mine, useMine } from "../mine";
+import { PageHead, useShell } from "../shell/Shell";
+import { Button, Pill, Segmented } from "../ui/controls";
+import { Amount, Empty, ExpiryMini, liveState, LoadingNum, Notice, Reading, useMinute } from "../ui/display";
+import { ArrowUpRight, Wallet } from "../ui/icons";
+import { Illustration } from "../ui/Illustration";
+import { useTx } from "../ui/Tx";
 import { useWallet } from "../wallet";
+import { MyStats } from "./MyStats";
 
-// Portfolio: the options you hold (exercise or resell), the positions you
-// wrote (close with your own tokens, reclaim after expiry) and your listings
-// (cancel). Exercise, Close, Reclaim and Cancel work even while Sworn is
-// paused: a pause can never freeze anyone's funds (design §2.5).
+// Portfolio: what this wallet has sworn (positions it wrote), the options it
+// holds, and its listings, read from unspent UTxOs; plus what already happened
+// (exercises, closes, reclaims) from its recent history. Exercise, Close,
+// Reclaim and Cancel work even while Sworn is paused: a pause never freezes
+// anyone's funds (design §2.5).
 
-const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : unit.slice(0, 10));
+type Tab = "open" | "exercised" | "closed";
+
+const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
+const key = (u: { utxo: { input: { txHash: string; outputIndex: number } } }) =>
+  `${u.utxo.input.txHash}#${u.utxo.input.outputIndex}`;
 
 export function Portfolio() {
-  const { contract, address, balances } = useWallet();
+  const { address, contract } = useWallet();
+  const { openWallet } = useShell();
   const market = useMarket();
-  const [held, setHeld] = useState<Map<string, bigint>>(new Map());
-  const [error, setError] = useState<string>();
+  const mine = useMine(market);
+  const [tab, setTab] = useState<Tab>("open");
+  const now = BigInt(useMinute());
 
-  useEffect(() => {
-    if (!contract) return;
-    read(() => contract.optionsHeld())
-      .then(setHeld)
-      .catch((e: Error) => setError(e.message));
-  }, [contract, balances, market.listings]);
+  const head = (
+    <PageHead
+      title="Your promises"
+      sub="What you have sworn, bought and listed, read from the chain. Exercising, closing and reclaiming work even while Sworn is paused."
+      right={
+        address ? (
+          <Segmented
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "open", label: "Open" },
+              { value: "exercised", label: "Exercised" },
+              { value: "closed", label: "Closed" },
+            ]}
+          />
+        ) : undefined
+      }
+    />
+  );
 
-  if (!address || !contract) return <section><h2>Portfolio</h2><p>Connect a wallet to see your options and positions.</p></section>;
-  if (market.error || error) {
+  if (!address || !contract || !mine) {
     return (
-      <section>
-        <h2>Portfolio</h2>
-        <p>
-          {market.error ?? error} <button onClick={market.reload}>Retry</button>
-        </p>
-      </section>
+      <div className="sw-col">
+        {head}
+        <Empty
+          art={<Illustration name="wallet" width={160} height={120} />}
+          title="Connect a wallet to see your promises."
+          body="Your positions, the options you hold and your listings are read straight from the chain."
+          action={
+            <Button variant="ink" size="lg" onClick={openWallet}>
+              <Wallet />
+              Connect wallet
+            </Button>
+          }
+        />
+      </div>
     );
   }
-  const me = paymentKeyHashOf(address);
-  const myPositions = market.positions.filter((p) => p.position.writer === me);
-  const myListings = market.listings.filter((l) => l.listing.seller === me);
+
+  const positions = market.positions.filter((p) => p.position.writer === mine.me);
+  const listings = market.listings.filter((l) => l.listing.seller === mine.me);
+  const heldLive: [Series, bigint][] = [];
+  const heldExpired: [Series, bigint][] = [];
+  for (const [id, n] of mine.held) {
+    const s = market.series.get(id);
+    if (!s) continue;
+    (s.expiry > now ? heldLive : heldExpired).push([s, n]);
+  }
+  const exercised = mine.events.filter((e) => e.kind === "exercised-yours" || e.kind === "you-exercised");
+  const closed = mine.events.filter((e) => e.kind === "closed" || e.kind === "reclaimed");
+  const nothing =
+    !mine.loading &&
+    positions.length === 0 &&
+    listings.length === 0 &&
+    mine.held.size === 0 &&
+    mine.events.length === 0;
 
   return (
-    <section>
-      <h2>Portfolio</h2>
-      <p>
-        <button onClick={market.reload}>Refresh</button>
-      </p>
-
-      <h3>Options you hold</h3>
-      {held.size === 0 ? (
-        <p>None. Buy some on Market or Protect.</p>
-      ) : (
-        [...held].map(([id, n]) => {
-          const s = market.series.get(id);
-          return s ? <Held key={id} series={s} held={n} market={market} /> : <p key={id}>{n.toString()} × series {id.slice(0, 12)}… (no live position)</p>;
-        })
+    <div className="sw-col">
+      {head}
+      <MyStats mine={mine} wallet />
+      {mine.error && (
+        <Notice>
+          {mine.error}{" "}
+          <Button size="sm" onClick={mine.reload}>
+            Try again
+          </Button>
+        </Notice>
       )}
 
-      <h3>Positions you wrote</h3>
-      {myPositions.length === 0 ? (
-        <p>None. Write options on Earn.</p>
+      {nothing ? (
+        <Empty
+          art={<Illustration name="empty" width={160} height={120} />}
+          title="Nothing sworn yet."
+          body="Write a call on Earn to get paid for ADA you already hold, or buy protection on Protect."
+          action={
+            <a className="sw-btn sw-btn--ink sw-btn--lg" href="#earn">
+              Go to Earn
+            </a>
+          }
+        />
+      ) : tab === "open" ? (
+        <>
+          <PromisesTable positions={positions} mine={mine} loading={mine.loading} />
+          <OptionsTable held={heldLive} mine={mine} market={market.positions} loading={mine.loading} />
+          <ListingsTable listings={listings} mine={mine} loading={market.loading} />
+        </>
+      ) : tab === "exercised" ? (
+        <EventsTable
+          title="Exercised"
+          events={exercised}
+          loading={mine.loading}
+          empty="No exercises in your last 25 transactions. When a holder exercises your options, or you exercise theirs, it shows here."
+        />
       ) : (
-        myPositions.map((p) => (
-          <MyPosition key={`${p.utxo.input.txHash}#${p.utxo.input.outputIndex}`} p={p} held={held.get(seriesId(p.position.series)) ?? 0n} market={market} />
-        ))
+        <>
+          <EventsTable
+            title="Closed and reclaimed"
+            events={closed}
+            loading={mine.loading}
+            empty="Nothing closed or reclaimed in your last 25 transactions."
+          />
+          {heldExpired.length > 0 && <ExpiredHeldTable held={heldExpired} />}
+        </>
       )}
+    </div>
+  );
+}
 
-      <h3>Your listings</h3>
-      {myListings.length === 0 ? (
-        <p>None.</p>
-      ) : (
-        myListings.map((l) => (
-          <fieldset key={`${l.utxo.input.txHash}#${l.utxo.input.outputIndex}`}>
-            <p>
-              {l.units.toString()} × {l.series ? seriesText(l.series) : "option"} at {show(l.listing.pricePerUnit)} {assetName(l.listing.priceAsset)} each
-            </p>
-            <TxFlow label="Cancel listing (options come back to you)" build={() => contract.cancel(l)} onDone={market.reload} />
-          </fieldset>
-        ))
-      )}
+// ------------------------------------------------------------------ pieces ---
+
+function TableCard({ title, loading, right, children }: { title: string; loading?: boolean; right?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="sw-tcard">
+      <div className="sw-tcard__bar">
+        <h2 className="sw-tcard__title">{title}</h2>
+        {loading ? <Reading /> : right}
+      </div>
+      <div className="sw-tcard__scroll">{children}</div>
     </section>
   );
 }
 
-function Held({ series, held, market }: { series: Series; held: bigint; market: Market }) {
-  const { contract } = useWallet();
-  const [k, setK] = useState("1");
-  const [price, setPrice] = useState("10");
-  const [priceIn, setPriceIn] = useState<"ada" | "tusd">("ada");
-  const units = /^\d+$/.test(k) ? BigInt(k) : 0n;
-  const d = delivery(series);
-  const c = collateral(series);
-  const expired = BigInt(Date.now()) >= series.expiry;
-  const pricePer = parse6(price);
-  const minOrder = priceIn === "ada" ? MIN_ORDER.ada : MIN_ORDER.tusd;
-
-  const exerciseReason = expired
-    ? "Expired: these options can no longer be exercised."
-    : units < 1n || units > held
-      ? `Choose 1 to ${held}.`
-      : undefined;
-  const listReason =
-    units < 1n || units > held
-      ? `Choose 1 to ${held}.`
-      : !pricePer || pricePer * units < minOrder
-        ? `List at least ${show(minOrder)} ${priceIn === "ada" ? "ADA" : "tUSD"} of premium in total.`
-        : expired
-          ? "Expired."
-          : undefined;
-
+function LoadingRows({ cols }: { cols: number }) {
   return (
-    <fieldset>
-      <p>
-        {held.toString()} × {seriesText(series)}
-      </p>
-      <label>
-        Options: <input value={k} onChange={(e) => setK(e.target.value)} size={6} />
-      </label>
-      <p>
-        Exercising {units.toString()}: you deliver {show(units * d.perToken)} {assetName(d.unit)} and receive{" "}
-        {show(units * c.perToken)} {assetName(c.unit)}.
-      </p>
-      <TxFlow
-        label="Exercise"
-        disabledReason={exerciseReason}
-        build={async () => {
-          const pos = await contract!.positionFor(series, units);
-          if (!pos) throw new Error("No position of this series has that many options outstanding; try fewer.");
-          return contract!.exercise(pos, units);
-        }}
-        details={() => [
-          ["You deliver to the writer", `${show(units * d.perToken)} ${assetName(d.unit)}`],
-          ["You receive from the locked collateral", `${show(units * c.perToken)} ${assetName(c.unit)}`],
-          ["Options burned", units.toString()],
-        ]}
-        onDone={market.reload}
-      />
-      <p>
-        Or resell them: premium each <input value={price} onChange={(e) => setPrice(e.target.value)} size={8} />{" "}
-        <select value={priceIn} onChange={(e) => setPriceIn(e.target.value as "ada" | "tusd")}>
-          <option value="ada">ADA</option>
-          <option value="tusd">tUSD</option>
-        </select>
-      </p>
-      <TxFlow
-        label="List for sale"
-        disabledReason={listReason}
-        build={() => contract!.list(contract!.optionUnit(series), units, priceIn === "ada" ? "lovelace" : QUOTE, pricePer!)}
-        onDone={market.reload}
-      />
-    </fieldset>
+    <>
+      {[0, 1, 2].map((i) => (
+        <tr key={i}>
+          {Array.from({ length: cols }, (_, j) => (
+            <td key={j} className={j ? "sw-num" : undefined}>
+              <LoadingNum />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
   );
 }
 
-function MyPosition({ p, held, market }: { p: PositionUtxo; held: bigint; market: Market }) {
+function SeriesCell({ s, closed }: { s: Series; closed?: boolean }) {
+  return (
+    <div className="sw-series">
+      <span className={`sw-lead sw-lead--${s.kind}`}>{s.kind === "call" ? "C" : "P"}</span>
+      <div>
+        <span className="sw-series__name">
+          ADA {s.kind === "call" ? "Call" : "Put"} · {strikeUsd(s.strikeNum, s.strikeDen)} · {dayText(s.expiry)}
+        </span>
+        <span className="sw-sub">
+          {amt(s.unitSize, "ADA", 0)} per option{closed ? " · expired" : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A row plus, under it, the review or result of whichever of its actions is running. */
+function RowWithDetail({ cols, closed, cells, regions }: { cols: number; closed?: boolean; cells: ReactNode; regions: ReactNode[] }) {
+  const shown = regions.filter(Boolean);
+  return (
+    <>
+      <tr className={`sw-row${closed ? " sw-row--closed" : ""}${shown.length ? " sw-detail-owner" : ""}`}>{cells}</tr>
+      {shown.length > 0 && (
+        <tr className="sw-detail">
+          <td colSpan={cols}>
+            <div className="sw-detail__inner">{shown}</div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------ Your promises ---
+
+function PromisesTable({ positions, mine, loading }: { positions: PositionUtxo[]; mine: Mine; loading: boolean }) {
+  const times = useTxTimes(positions.map((p) => p.utxo.input.txHash));
+  return (
+    <TableCard title="Your promises" loading={loading} right={<Pill>{positions.length} positions</Pill>}>
+      <table className="sw-table">
+        <thead>
+          <tr>
+            <th>Series</th>
+            <th className="sw-num">Locked</th>
+            <th className="sw-num">Outstanding</th>
+            <th className="sw-num">Expiry</th>
+            <th className="sw-act">
+              <span className="sw-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading && positions.length === 0 ? (
+            <LoadingRows cols={5} />
+          ) : positions.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="sw-tcard__empty">
+                No positions. Write a call on Earn.
+              </td>
+            </tr>
+          ) : (
+            positions.map((p) => (
+              <PositionRow
+                key={key(p)}
+                p={p}
+                held={mine.held.get(seriesId(p.position.series)) ?? 0n}
+                from={times.get(p.utxo.input.txHash)}
+                onDone={mine.reload}
+              />
+            ))
+          )}
+        </tbody>
+      </table>
+    </TableCard>
+  );
+}
+
+function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint; from?: number; onDone: () => void }) {
   const { contract } = useWallet();
+  const now = useMinute();
   const { series, outstanding } = p.position;
   const c = collateral(series);
-  const [k, setK] = useState("1");
-  const units = /^\d+$/.test(k) ? BigInt(k) : 0n;
-  const expired = BigInt(Date.now()) >= series.expiry;
-  const max = held < outstanding ? held : outstanding;
+  const name = assetName(c.unit);
+  const locked = outstanding * c.perToken;
+  const expired = BigInt(now) >= series.expiry;
+  const state = outstanding === 0n || expired ? "closed" : liveState(series.expiry, now);
+  const reclaimable = outstanding === 0n || expired;
+  const units = held < outstanding ? held : outstanding;
+
+  const reclaim = useTx({
+    label: locked > 0n ? `Reclaim ${amt(locked, name, 0)}` : "Reclaim deposit",
+    variant: "ink",
+    size: "sm",
+    block: false,
+    build: () => contract!.reclaim([p]),
+    details: () => [
+      { label: "Collateral back to you", value: amt(locked, name) },
+      { label: "Options still outstanding", value: `${outstanding} (worthless after expiry)` },
+    ],
+    doneText: () => `Reclaimed. ${amt(locked, name)} is back in your wallet.`,
+    doneArt: "none",
+    onDone,
+  });
+  const close = useTx({
+    label: "Close early",
+    variant: "white",
+    size: "sm",
+    block: false,
+    disabledReason:
+      units === 0n ? "You hold none of this series. Cancel its listing first to get your options back." : undefined,
+    build: () => contract!.close(p, units),
+    details: () => [
+      { label: "Your options burned", value: units.toString() },
+      { label: "Collateral released to you", value: amt(units * c.perToken, name) },
+    ],
+    doneText: () =>
+      `Closed early. ${units} option${units === 1n ? "" : "s"} burned and ${amt(units * c.perToken, name)} released to your wallet.`,
+    doneArt: "none",
+    onDone,
+  });
 
   return (
-    <fieldset>
-      <p>
-        {seriesText(series)}: {outstanding.toString()} outstanding, {show(outstanding * c.perToken)} {assetName(c.unit)}{" "}
-        locked.
-      </p>
-      {outstanding === 0n || expired ? (
-        <TxFlow
-          label="Reclaim collateral"
-          build={() => contract!.reclaim([p])}
-          details={() => [["Collateral returned to you", `${show(outstanding * c.perToken)} ${assetName(c.unit)} + the position's deposit`]]}
-          onDone={market.reload}
-        />
-      ) : (
+    <RowWithDetail
+      cols={5}
+      closed={state === "closed"}
+      regions={[reclaim.region, close.region]}
+      cells={
         <>
-          <p>
-            Reclaim opens at expiry. To unlock collateral sooner, close with options you hold ({held.toString()} held):{" "}
-            <input value={k} onChange={(e) => setK(e.target.value)} size={6} />
-          </p>
-          <TxFlow
-            label="Close (burn your options, release their collateral)"
-            disabledReason={max === 0n ? "You hold none of this series (cancel your listing to get them back)." : units < 1n || units > max ? `Choose 1 to ${max}.` : undefined}
-            build={() => contract!.close(p, units)}
-            details={() => [
-              ["Options burned", units.toString()],
-              ["Collateral released to you", `${show(units * c.perToken)} ${assetName(c.unit)}`],
-            ]}
-            onDone={market.reload}
-          />
+          <td>
+            <SeriesCell s={series} closed={expired} />
+          </td>
+          <td className="sw-num">
+            <Amount value={locked} unit={name} promise={state === "live" || state === "expiring"} closed={state === "closed"} />
+            {state === "expiring" && (
+              <span className="sw-sub">
+                <Pill tone="live">Expiring</Pill>
+              </span>
+            )}
+          </td>
+          <td className="sw-num">
+            {outstanding.toString()}
+            <span className="sw-sub">{held > 0n ? `${held} held by you` : "options"}</span>
+          </td>
+          <td className="sw-num">
+            <ExpiryMini from={from} expiry={series.expiry} state={state} />
+          </td>
+          <td className="sw-act">{reclaimable ? reclaim.button : close.button}</td>
         </>
-      )}
-    </fieldset>
+      }
+    />
+  );
+}
+
+// ------------------------------------------------------------- Your options ---
+
+function OptionsTable({
+  held,
+  mine,
+  market,
+  loading,
+}: {
+  held: [Series, bigint][];
+  mine: Mine;
+  market: PositionUtxo[];
+  loading: boolean;
+}) {
+  const firstTx = (s: Series) => market.find((p) => seriesId(p.position.series) === seriesId(s))?.utxo.input.txHash;
+  const times = useTxTimes(held.map(([s]) => firstTx(s) ?? "").filter(Boolean));
+  return (
+    <TableCard title="Your options" loading={loading}>
+      <table className="sw-table">
+        <thead>
+          <tr>
+            <th>Series</th>
+            <th className="sw-num">Held</th>
+            <th className="sw-num">Exercise cost</th>
+            <th className="sw-num">Expiry</th>
+            <th className="sw-act">
+              <span className="sw-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading && held.length === 0 ? (
+            <LoadingRows cols={5} />
+          ) : held.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="sw-tcard__empty">
+                No live options. Buy some on Market, or protection on Protect.
+              </td>
+            </tr>
+          ) : (
+            held.map(([s, n]) => {
+              const id = seriesId(s);
+              const maxOut = market
+                .filter((p) => seriesId(p.position.series) === id)
+                .reduce((m, p) => (p.position.outstanding > m ? p.position.outstanding : m), 0n);
+              const tx = firstTx(s);
+              return (
+                <HeldRow key={id} s={s} held={n} maxOut={maxOut} from={tx ? times.get(tx) : undefined} onDone={mine.reload} />
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </TableCard>
+  );
+}
+
+function HeldRow({ s, held, maxOut, from, onDone }: { s: Series; held: bigint; maxOut: bigint; from?: number; onDone: () => void }) {
+  const { contract, balances } = useWallet();
+  const now = useMinute();
+  const d = delivery(s);
+  const c = collateral(s);
+  // One Position per exercise: at most what the fullest Position of the series still has outstanding.
+  const units = held < maxOut ? held : maxOut;
+  const pay = units * d.perToken;
+  const get = units * c.perToken;
+  const state = liveState(s.expiry, now);
+
+  const exercise = useTx({
+    label: `Exercise ${units}`,
+    variant: "promise",
+    size: "sm",
+    block: false,
+    disabledReason:
+      state === "closed"
+        ? `This option expired at ${dayText(s.expiry)}. You can't exercise it any more.`
+        : units === 0n
+          ? "No position of this series has options outstanding."
+          : (balances.get(d.unit) ?? 0n) < pay
+            ? `Not enough ${assetName(d.unit)}: exercising ${units} needs ${amt(pay, assetName(d.unit))}.`
+            : undefined,
+    build: async () => {
+      const pos = await contract!.positionFor(s, units);
+      if (!pos) throw new Error("No position of this series has that many options outstanding. Try fewer.");
+      return contract!.exercise(pos, units);
+    },
+    details: () => [
+      { label: "You pay the writer", value: amt(pay, assetName(d.unit)) },
+      { label: "You receive from the locked collateral", value: amt(get, assetName(c.unit)) },
+      { label: "Options burned", value: units.toString() },
+    ],
+    doneText: () => `Exercised ${units}. You paid ${amt(pay, assetName(d.unit))} and received ${amt(get, assetName(c.unit))}.`,
+    doneArt: "exercise",
+    onDone,
+  });
+
+  return (
+    <RowWithDetail
+      cols={5}
+      regions={[exercise.region]}
+      cells={
+        <>
+          <td>
+            <SeriesCell s={s} />
+          </td>
+          <td className="sw-num">
+            {held.toString()}
+            <span className="sw-sub">covers {amt(held * s.unitSize, "ADA", 0)}</span>
+          </td>
+          <td className="sw-num">
+            {amt(held * d.perToken, assetName(d.unit))}
+            <span className="sw-sub">gets you {amt(held * c.perToken, assetName(c.unit))}</span>
+          </td>
+          <td className="sw-num">
+            <ExpiryMini from={from} expiry={s.expiry} state={state} />
+          </td>
+          <td className="sw-act">{state !== "closed" && exercise.button}</td>
+        </>
+      }
+    />
+  );
+}
+
+// ------------------------------------------------------------ Your listings ---
+
+function ListingsTable({ listings, mine, loading }: { listings: MarketListing[]; mine: Mine; loading: boolean }) {
+  if (!loading && listings.length === 0) return null;
+  return (
+    <TableCard title="Your listings" loading={loading}>
+      <table className="sw-table">
+        <thead>
+          <tr>
+            <th>Series</th>
+            <th className="sw-num">Options</th>
+            <th className="sw-num">Price each</th>
+            <th className="sw-num">Total</th>
+            <th className="sw-act">
+              <span className="sw-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading && listings.length === 0 ? (
+            <LoadingRows cols={5} />
+          ) : (
+            listings.map((l) => <ListingRow key={key(l)} l={l} onDone={mine.reload} />)
+          )}
+        </tbody>
+      </table>
+    </TableCard>
+  );
+}
+
+function ListingRow({ l, onDone }: { l: MarketListing; onDone: () => void }) {
+  const { contract } = useWallet();
+  const price = assetName(l.listing.priceAsset);
+  const cancel = useTx({
+    label: "Cancel listing",
+    variant: "white",
+    size: "sm",
+    block: false,
+    build: () => contract!.cancel(l),
+    details: () => [{ label: "Options back to your wallet", value: l.units.toString() }],
+    doneText: () => `Listing cancelled. ${l.units} option${l.units === 1n ? " is" : "s are"} back in your wallet.`,
+    doneArt: "none",
+    onDone,
+  });
+  return (
+    <RowWithDetail
+      cols={5}
+      regions={[cancel.region]}
+      cells={
+        <>
+          <td>
+            {l.series ? <SeriesCell s={l.series} /> : <span className="sw-mono">{l.listing.option.slice(56, 68)}…</span>}
+          </td>
+          <td className="sw-num">{l.units.toString()}</td>
+          <td className="sw-num">{amt(l.listing.pricePerUnit, price)}</td>
+          <td className="sw-num">{amt(l.listing.pricePerUnit * l.units, price)}</td>
+          <td className="sw-act">{cancel.button}</td>
+        </>
+      }
+    />
+  );
+}
+
+// ------------------------------------------------------------------ history ---
+
+const EVENT_TEXT: Record<PromiseEvent["kind"], { text: string; pill: ReactNode; tone: "exercised" | "closed" }> = {
+  "exercised-yours": { text: "A holder exercised your options", pill: "Exercised ✓", tone: "exercised" },
+  "you-exercised": { text: "You exercised", pill: "Exercised ✓", tone: "exercised" },
+  closed: { text: "You closed early", pill: "Closed", tone: "closed" },
+  reclaimed: { text: "You reclaimed the collateral", pill: "Reclaimed", tone: "closed" },
+};
+
+function EventsTable({ title, events, loading, empty }: { title: string; events: PromiseEvent[]; loading: boolean; empty: string }) {
+  return (
+    <TableCard title={title} loading={loading} right={<Pill>Last 25 transactions</Pill>}>
+      <table className="sw-table">
+        <thead>
+          <tr>
+            <th>Series</th>
+            <th>What happened</th>
+            <th className="sw-num">Options</th>
+            <th className="sw-num">Collateral moved</th>
+            <th className="sw-num">When</th>
+            <th className="sw-act">
+              <span className="sw-visually-hidden">Transaction</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading && events.length === 0 ? (
+            <LoadingRows cols={6} />
+          ) : events.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="sw-tcard__empty">
+                {empty}
+              </td>
+            </tr>
+          ) : (
+            events.map((e, i) => {
+              const t = EVENT_TEXT[e.kind];
+              return (
+                <tr key={`${e.txHash}-${i}`} className={`sw-row${t.tone === "closed" ? " sw-row--closed" : ""}`}>
+                  <td>
+                    <SeriesCell s={e.series} />
+                  </td>
+                  <td>
+                    <Pill tone={t.tone}>{t.pill}</Pill>
+                    <span className="sw-sub">{t.text}</span>
+                  </td>
+                  <td className="sw-num">{e.units.toString()}</td>
+                  <td className="sw-num">{amt(e.amount, assetName(e.unit))}</td>
+                  <td className="sw-num">{dayText(e.time)}</td>
+                  <td className="sw-act">
+                    <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(e.txHash)} target="_blank" rel="noreferrer">
+                      View tx <ArrowUpRight size={14} />
+                    </a>
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </TableCard>
+  );
+}
+
+function ExpiredHeldTable({ held }: { held: [Series, bigint][] }) {
+  return (
+    <TableCard title="Expired options you hold">
+      <table className="sw-table">
+        <thead>
+          <tr>
+            <th>Series</th>
+            <th className="sw-num">Held</th>
+            <th className="sw-num">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {held.map(([s, n]) => (
+            <tr key={seriesId(s)} className="sw-row sw-row--closed">
+              <td>
+                <SeriesCell s={s} closed />
+              </td>
+              <td className="sw-num">{n.toString()}</td>
+              <td className="sw-num">
+                <Pill tone="closed">Expired</Pill>
+                <span className="sw-sub">Not exercised. They can no longer be used.</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableCard>
   );
 }
