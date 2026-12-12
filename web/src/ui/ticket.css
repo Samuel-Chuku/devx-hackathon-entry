@@ -38,6 +38,7 @@
 @media (max-width: 959px) {
   .sw-tradegrid { grid-template-columns: minmax(0, 1fr); }
   .sw-tradegrid > .sw-ticket { position: static; width: 100%; max-height: none; order: -1; }
+  .sw-terms > div { padding: 0 var(--sw-3); }
   .sw-ticket { width: 100%; }
   .sw-ticket__body { overflow: visible; }
 }

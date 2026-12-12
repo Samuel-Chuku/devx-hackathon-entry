@@ -1,7 +1,10 @@
 /* Illustrated choice cards (components.md §18) and stat blocks (§6). */
 
 .sw-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sw-4); }
-@media (max-width: 639px) { .sw-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) {
+  .sw-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sw-choice:nth-child(3):last-child { grid-column: span 2; }
+}
 
 .sw-choice {
   position: relative; display: block; height: 200px; box-sizing: border-box; overflow: hidden;
@@ -10,6 +13,8 @@
 }
 .sw-choice:hover { border-color: var(--sw-ink); }
 .sw-choice[aria-current="page"] { border: 1.5px solid var(--sw-ink); }
+/* The pill never runs under the selected check. */
+.sw-choice[aria-current="page"] > .sw-pill { max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 24px; }
 .sw-choice__check {
   position: absolute; top: var(--sw-4); right: var(--sw-4); z-index: 2; width: 24px; height: 24px; border-radius: var(--sw-r-pill);
   background: var(--sw-ink); color: var(--sw-surface); display: inline-flex; align-items: center; justify-content: center;

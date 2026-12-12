@@ -1,6 +1,12 @@
 /* Page-level layout shared by the pages. */
 
-.sw-col { display: grid; gap: var(--sw-6); align-content: start; min-width: 0; }
+.sw-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sw-6); align-content: start; min-width: 0; }
+
+/* Phones: the page's own title first, then the ticket, then the rest of the page. */
+@media (max-width: 959px) {
+  .sw-tradegrid > .sw-col { display: contents; }
+  .sw-tradegrid > .sw-col > .sw-pagehead { order: -2; margin-bottom: 0; }
+}
 
 /* Numbered steps ("How a covered call works") */
 .sw-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sw-5); }

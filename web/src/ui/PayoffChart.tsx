@@ -108,6 +108,17 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
     }
   }
 
+  // ...and clear of the breakeven tag (on the zero line): below it if there is
+  // room, otherwise not drawn at all (the facts list states the same thing).
+  let lossLabelY: number | undefined = Math.min(lossY, H - M.bottom - 4);
+  if (breakeven !== undefined && breakeven > x0 && breakeven < x1) {
+    const beW = tagW(`Breakeven ${usdFine(breakeven)}`);
+    const beL = Math.min(Math.max(px(breakeven) - beW / 2, 0), W - beW);
+    const meetsX = lossX + lossHalf > beL - 4 && lossX - lossHalf < beL + beW + 4;
+    const meetsY = lossLabelY > zero - 2 && lossLabelY - 11 < zero + 24;
+    if (meetsX && meetsY) lossLabelY = zero + 38 <= H - M.bottom - 4 ? zero + 38 : undefined;
+  }
+
   const sx = px(strike);
   const strikeTag = `Strike ${usd(strike)}`;
   const clampX = (x: number, w: number) => Math.min(Math.max(x - w / 2, 0), W - w);
@@ -154,10 +165,10 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
 
         <path d={line} pathLength={1} className={`sw-payoff__line${drawn ? "" : " sw-payoff__line--draw"}`} />
 
-        {hasLoss && (
+        {hasLoss && lossLabelY !== undefined && (
           <text
             x={lossX}
-            y={Math.min(lossY, H - M.bottom - 4)}
+            y={lossLabelY}
             textAnchor="middle"
             className="sw-payoff__loss"
           >

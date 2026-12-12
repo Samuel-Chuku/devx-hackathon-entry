@@ -65,3 +65,33 @@
   .sw-tcard__bar { height: auto; min-height: 64px; padding: var(--sw-3) var(--sw-5); flex-wrap: wrap; }
   .sw-search input { width: 120px; }
 }
+
+/* Phones: each row becomes a small card, one line per value, labelled from its header; the action last. */
+@container (max-width: 560px) {
+  .sw-tcard__scroll { overflow-x: visible; }
+  .sw-table thead { display: none; }
+  .sw-table, .sw-table tbody, .sw-table tr, .sw-table td { display: block; }
+  .sw-table td { height: auto; }
+  .sw-table tr.sw-row { padding: var(--sw-3) var(--sw-5); border-bottom: 1px solid var(--sw-line); }
+  .sw-table tbody tr.sw-row:last-child { border-bottom: none; }
+  .sw-table tr.sw-row td {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sw-3);
+    padding: var(--sw-1) 0; border: none; text-align: right; background: transparent;
+  }
+  .sw-table tr.sw-row td::before {
+    content: attr(data-label); flex: none; text-align: left;
+    font: var(--sw-w-med) var(--sw-t-small)/1.2 var(--sw-font); color: var(--sw-ink-2);
+  }
+  .sw-table tr.sw-row td:first-child { padding-bottom: var(--sw-2); text-align: left; justify-content: flex-start; }
+  .sw-table tr.sw-row td:first-child::before, .sw-table tr.sw-row td.sw-act::before { display: none; }
+  .sw-table tr.sw-row td.sw-act { width: auto; justify-content: flex-end; padding-top: var(--sw-2); }
+  .sw-table tr.sw-row td.sw-num { flex-wrap: wrap; }
+  .sw-table tr.sw-row td.sw-num .sw-sub { width: 100%; }
+  .sw-table tr.sw-row[aria-selected="true"] { border-left: 4px solid var(--sw-ink); background: var(--sw-surface-2); }
+  .sw-table tr.sw-row[aria-selected="true"] td:first-child { border-left: none; padding-left: 0; }
+  .sw-table tr.sw-group td, .sw-table tr.sw-detail td { padding: var(--sw-3) var(--sw-5); }
+  .sw-group__in { flex-wrap: wrap; }
+  .sw-series { min-width: 0; }
+  .sw-series__name { white-space: normal; }
+  .sw-expiry-mini { margin-left: 0; }
+}
