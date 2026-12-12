@@ -84,7 +84,7 @@ The components meet only through `blueprint/plutus.json` and `.env` (the [cardan
 | Web (4) | The full-cost calculation and amount formats. |
 | Preprod | The scripted demo: 17 transactions on real wallets, [listed below](#scripted-demo-on-preprod). |
 
-`just test` runs all of it, the devnet included, in about two minutes.
+`just test` runs all of it, the devnet included, in about two minutes. The rule-by-rule results, the mutation check and what is not covered by automated tests are in [`docs/test-report.md`](docs/test-report.md).
 
 ## Run it
 
