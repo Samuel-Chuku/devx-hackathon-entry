@@ -5,7 +5,7 @@
 Sworn lets anyone sell or buy fully collateralised options on Cardano. A writer locks the whole collateral up front (ADA for a call, dollars for a put) and is paid a premium today. A buyer gets a right that is paid out from collateral already locked on-chain, so it can never fail to pay. No price feed, no margin calls, no liquidations, no keeper bots.
 
 - **Sworn Earn**: "Get paid today to promise you'll sell your ADA at a higher price, and keep staking." Write covered calls and list them for sale in one transaction. The locked ADA stays delegated to the writer's own stake key, so staking rewards and the governance vote never leave them.
-- **Sworn Protect**: "Insure your ADA below a price until a date, for a fee you know upfront." Buy puts that dollar holders have written.
+- **Sworn Protect**: "Insure your ADA below a price until a date, for a fee you know upfront." Buy puts that dollar holders have written, or write one yourself and get paid for it.
 
 Built for the Cardano DevX Hackathon by **Samuel Chuku / Hirving Labs**. Live on **preprod**; every address, policy id and transaction is listed [below](#preprod-deployment).
 
@@ -44,6 +44,19 @@ flowchart LR
 
 The full rules are in [`spec/sworn.md`](spec/sworn.md); the design and every decision behind it are in [`docs/design/2026-12-11-sworn-options.md`](docs/design/2026-12-11-sworn-options.md).
 
+## The app
+
+![The Sworn Market page on preprod: listings grouped by series, and the Payoff ticket for the chosen option](docs/pitch/img/market.png)
+
+Four pages on preprod, run locally with `just web`:
+
+- **Earn**: write covered calls and list them in one transaction. Your ADA keeps staking to your own pool.
+- **Protect**: buy a put, or write a cash-secured put backed by test dollars.
+- **Market**: every live option for sale, grouped by series, cheapest first.
+- **Portfolio**: what you wrote, what you hold and what you listed, with Exercise, Close early, Reclaim and Cancel; plus what was exercised, closed and reclaimed, read from your history.
+
+Every trade happens on a **Payoff ticket**: the promise as one sentence, the premium, a payoff chart with the most you can lose hatched, and the breakeven. Before you sign, the app builds the transaction and shows its **full cost** to your wallet (premium, fee split, deposits and network fee); the result appears in the same place, never as a pop-up. Orange marks only what is sworn on-chain right now. Every colour, size and radius comes from one tokens file, [`web/src/styles/tokens.css`](web/src/styles/tokens.css).
+
 ## Architecture
 
 ```mermaid
@@ -68,7 +81,7 @@ flowchart TB
 |---|---|---|
 | `on-chain/` | Aiken v1.1.24 | `sworn_option`, `sworn_listing`, `tusd_faucet`; one test per rule. Builds the CIP-57 blueprint. |
 | `off-chain/` | MeshJS 2, TypeScript | Transaction builders (write, list, Earn, fill, exercise, close, reclaim, cancel), queries, Settings and treasury bindings, a CLI, the scripted demo. Importable as a library. |
-| `web/` | React, MeshJS CIP-30 | Earn, Protect, Market, Portfolio. Shows the full cost of every transaction, deposits and fees included, before you sign. |
+| `web/` | React, MeshJS CIP-30 | Earn, Protect, Market, Portfolio, built from one design system (plain CSS on tokens, hand-drawn SVG charts, no UI kit). Shows the full cost of every transaction, deposits and fees included, before you sign. |
 | `devnet/` | Yaci DevKit | A throwaway local chain for the end-to-end test. |
 | `spec/`, `docs/` | Markdown | The rule-level spec and the design document. |
 
@@ -81,7 +94,7 @@ The components meet only through `blueprint/plutus.json` and `.env` (the [cardan
 | Aiken (82 checks) | One test per rule in design §14, each written next to a valid transaction that it breaks in exactly one way. Every rule was **mutation-checked**: deleting it in a scratch copy turns its own test red. |
 | Off-chain unit (33) | Datum encodings, the series-id golden vector, strike and fee arithmetic, stake-key handling, Settings, the tUSD faucet. |
 | Devnet end-to-end | The full call and put lifecycle on a real local chain: Earn → Fill → Exercise → Cancel → Close → Reclaim after expiry, with **every token balance asserted exactly**. |
-| Web (4) | The full-cost calculation and amount formats. |
+| Web (46) | The full cost before signing; the payoff and breakeven of every ticket (a buyer never loses more than the premium); the minimum order; Portfolio's history (premium earned, exercises, closes, reclaims); listing order; number formats. **Mutation-checked** as well: 12 deliberate breaks, each caught. |
 | Preprod | The scripted demo: 17 transactions on real wallets, [listed below](#scripted-demo-on-preprod). |
 
 `just test` runs all of it, the devnet included, in about two minutes. The rule-by-rule results, the mutation check and what is not covered by automated tests are in [`docs/test-report.md`](docs/test-report.md).
@@ -102,7 +115,7 @@ echo "DEMETER_API_KEY=<your key>" > web/.env
 just web      # http://localhost:5173
 ```
 
-Connect your wallet, press **Get test dollars**, then buy protection on **Protect**, options on **Market**, or write your own on **Earn**.
+Connect your wallet, press **Get test dollars** in the sidebar, then buy protection or write a put on **Protect**, buy options on **Market**, or write covered calls on **Earn**. **Portfolio** is where you exercise, close, reclaim and cancel.
 
 **The CLI** (`off-chain/`, needs `MNEMONIC` and `DEMETER_API_KEY` in `off-chain/.env`; see `off-chain/.env.example`). With a local devnet running (`just -f devnet/Justfile dev`) the same commands go to the devnet instead.
 

@@ -3,46 +3,63 @@
 <head>
 <meta charset="utf-8">
 <title>Sworn: options on Cardano that cannot default</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  /* The app's design system (web/src/styles/tokens.css): warm grey ground,
+     flat white cards, ink type, peach = calls/Earn, periwinkle = puts/Protect,
+     orange only for what is sworn (locked collateral). No blurred shadows. */
   @page { size: 1280px 720px; margin: 0; }
   :root {
-    --ink: #14213d; --muted: #5c677d; --line: #d6dbe4; --paper: #fbfaf7;
-    --accent: #1f6f50; --accent-soft: #e3f1ea; --warn: #9a3412;
+    --ground: #F4F2EE; --surface: #FFFFFF; --surface-2: #F8F6F3; --line: #E7E2DB;
+    --ink: #17130F; --ink-2: #5F5850; --ink-3: #9A928A;
+    --promise: #FF5A1F; --promise-text: #C2410C; --promise-wash: rgba(255, 90, 31, 0.14);
+    --call: #FFE6D9; --put: #DCE4F7;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: #e9e7e1; }
-  body { font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  html, body { margin: 0; background: #E4E0D9; }
+  body { font-family: "Manrope", ui-sans-serif, system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   .slide {
-    width: 1280px; height: 720px; padding: 64px 80px; background: var(--paper);
+    width: 1280px; height: 720px; padding: 64px 80px; background: var(--ground);
     position: relative; overflow: hidden; page-break-after: always; break-after: page;
     margin: 0 auto 24px;
   }
-  @media print { .slide { margin: 0; } html, body { background: var(--paper); } }
-  .kicker { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 18px; }
-  h1 { font-size: 64px; line-height: 1.05; margin: 0 0 24px; letter-spacing: -.02em; }
-  h2 { font-size: 42px; line-height: 1.12; margin: 0 0 28px; letter-spacing: -.01em; }
+  @media print { .slide { margin: 0; } html, body { background: var(--ground); } }
+  .kicker { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; margin: 0 0 18px; }
+  h1 { font-size: 64px; line-height: 1.05; margin: 0 0 24px; letter-spacing: -.03em; font-weight: 800; }
+  h2 { font-size: 42px; line-height: 1.12; margin: 0 0 28px; letter-spacing: -.02em; font-weight: 800; }
   p, li { font-size: 22px; line-height: 1.45; }
   p { margin: 0 0 16px; }
   ul { margin: 0; padding-left: 26px; }
   li { margin-bottom: 10px; }
-  .muted { color: var(--muted); }
-  .foot { position: absolute; left: 80px; right: 80px; bottom: 30px; display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  li::marker { color: var(--ink-3); }
+  strong { font-weight: 800; }
+  .muted { color: var(--ink-2); }
+  .foot { position: absolute; left: 80px; right: 80px; bottom: 30px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .foot .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 800; }
+  .foot .brand img { width: 20px; height: 20px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-  .card { border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; background: #fff; }
-  .card h3 { font-size: 26px; margin: 0 0 10px; }
-  .card .quote { font-size: 20px; color: var(--muted); font-style: italic; margin-bottom: 14px; }
-  .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 30px; }
+  .card { border-radius: 20px; padding: 28px 30px; background: var(--surface); position: relative; }
+  .card h3 { font-size: 26px; margin: 0 0 10px; font-weight: 800; letter-spacing: -.01em; }
+  .card .quote { font-size: 20px; color: var(--ink-2); margin-bottom: 14px; }
+  .card.call { background: var(--call); }
+  .card.put { background: var(--put); }
+  .card .sticker { position: absolute; right: 20px; top: 18px; width: 120px; height: 90px; }
+  .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px; }
   .big3 .card { text-align: left; }
-  .big3 .num { font-size: 36px; font-weight: 800; color: var(--accent); margin-bottom: 12px; }
-  .tag { display: inline-block; font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 8px; }
-  table { border-collapse: collapse; width: 100%; font-size: 19px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 16px; text-transform: uppercase; letter-spacing: .06em; }
-  code { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, monospace; font-size: .85em; }
-  .shot { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(20,33,61,.12); width: 100%; display: block; }
-  .shotcap { font-size: 16px; color: var(--muted); margin-top: 10px; }
-  svg text { font-family: inherit; }
-  .seal { position: absolute; right: 80px; top: 70px; }
+  .big3 .num { font-size: 32px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 12px; }
+  .tag { display: inline-block; font-size: 15px; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--surface); color: var(--ink); margin-right: 8px; }
+  .tag.call { background: var(--call); }
+  .tag.put { background: var(--put); }
+  table { border-collapse: collapse; width: 100%; font-size: 19px; background: var(--surface); border-radius: 20px; overflow: hidden; }
+  th, td { text-align: left; padding: 12px 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  th { color: var(--ink-3); background: var(--surface-2); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  code { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: .85em; }
+  .shot { border: 1px solid var(--line); border-radius: 14px; width: 100%; display: block; }
+  .shotcap { font-size: 16px; color: var(--ink-2); margin-top: 10px; }
+  svg text { font-family: "Manrope", ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+  .seal { position: absolute; right: 80px; top: 70px; width: 190px; height: 190px; }
 </style>
 </head>
 <body>
@@ -52,13 +69,9 @@
   <p class="kicker">Cardano DevX Hackathon · Hirving Labs</p>
   <h1>Sworn</h1>
   <p style="font-size:34px; line-height:1.25; max-width:880px; margin-bottom:34px;">Options on Cardano that <strong>cannot default</strong>, need <strong>no oracle</strong> and <strong>never liquidate</strong>.</p>
-  <p><span class="tag">Sworn Earn</span> Get paid today to promise you'll sell your ADA higher, and keep staking.</p>
-  <p><span class="tag">Sworn Protect</span> Insure your ADA below a price until a date, for a fee you know upfront.</p>
-  <svg class="seal" width="190" height="190" viewBox="0 0 190 190" aria-hidden="true">
-    <circle cx="95" cy="95" r="88" fill="none" stroke="#1f6f50" stroke-width="3"/>
-    <circle cx="95" cy="95" r="72" fill="#e3f1ea"/>
-    <path d="M62 98 l22 22 l46 -50" fill="none" stroke="#1f6f50" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
+  <p><span class="tag call">Sworn Earn</span> Get paid today to promise you'll sell your ADA higher, and keep staking.</p>
+  <p><span class="tag put">Sworn Protect</span> Insure your ADA below a price until a date, for a fee you know upfront.</p>
+  <img class="seal" src="../../web/public/brand/logo-mark.svg" alt="">
   <div class="foot"><span>Samuel Chuku · Hirving Labs</span><span>Live on Cardano preprod</span></div>
 </section>
 
@@ -82,7 +95,7 @@
       <p class="muted" style="margin-top:22px">The people who most need a hedge are the ones these failure modes hit hardest.</p>
     </div>
   </div>
-  <div class="foot"><span>Sworn</span><span>2</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>2</span></div>
 </section>
 
 <!-- 3. Idea -->
@@ -95,7 +108,7 @@
     <div class="card"><div class="num">No oracle</div><p>Exercise reads no price. The holder decides whether it's worth it, before expiry.</p></div>
     <div class="card"><div class="num">No liquidation</div><p>Nothing is under-collateralised, so nothing is ever sold off. No keepers needed.</p></div>
   </div>
-  <div class="foot"><span>Sworn</span><span>3</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>3</span></div>
 </section>
 
 <!-- 4. Products -->
@@ -103,26 +116,28 @@
   <p class="kicker">Two products, one engine</p>
   <h2>Earn and Protect</h2>
   <div class="cols">
-    <div class="card">
+    <div class="card call">
+      <img class="sticker" src="../../web/src/illustrations/earn.svg" alt="">
       <h3>Sworn Earn: covered calls</h3>
-      <div class="quote">"Get paid today to promise you'll sell your ADA at a higher price, and keep staking."</div>
+      <div class="quote" style="max-width:340px">"Get paid today to promise you'll sell your ADA at a higher price, and keep staking."</div>
       <ul>
         <li>Lock 10 ADA per option, promise to sell it at the strike until the expiry.</li>
         <li>Write and list in <strong>one transaction</strong>; buyers pay the premium.</li>
         <li>Your ADA stays delegated to <strong>your own stake key</strong>.</li>
       </ul>
     </div>
-    <div class="card">
+    <div class="card put">
+      <img class="sticker" src="../../web/src/illustrations/protect.svg" alt="">
       <h3>Sworn Protect: puts</h3>
-      <div class="quote">"Insure your ADA below a price until a date, for a fee you know upfront."</div>
+      <div class="quote" style="max-width:340px">"Insure your ADA below a price until a date, for a fee you know upfront."</div>
       <ul>
         <li>Buy the right to sell ADA at the strike, whatever the market does.</li>
         <li>The dollars are already locked by the writer: the payout cannot fail.</li>
-        <li>Dollar holders earn a premium for providing it.</li>
+        <li>Dollar holders earn a premium for writing it, in the same app.</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>Sworn</span><span>4</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>4</span></div>
 </section>
 
 <!-- 5. Lifecycle -->
@@ -131,40 +146,40 @@
   <h2>One option, start to finish</h2>
   <svg width="1120" height="420" viewBox="0 0 1120 420">
     <defs>
-      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker>
-      <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f6f50"/></marker>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#17130F"/></marker>
+      <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#17130F"/></marker>
     </defs>
     <!-- actors -->
-    <rect x="0" y="150" width="170" height="90" rx="14" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <rect x="0" y="150" width="170" height="90" rx="20" style="fill:#FFFFFF" stroke="#17130F" stroke-width="2"/>
     <text x="85" y="190" text-anchor="middle" font-size="24" font-weight="700">Writer</text>
-    <text x="85" y="218" text-anchor="middle" font-size="16" fill="#5c677d">locks collateral</text>
-    <rect x="950" y="150" width="170" height="90" rx="14" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="85" y="218" text-anchor="middle" font-size="16" style="fill:#5F5850">locks collateral</text>
+    <rect x="950" y="150" width="170" height="90" rx="20" style="fill:#FFFFFF" stroke="#17130F" stroke-width="2"/>
     <text x="1035" y="190" text-anchor="middle" font-size="24" font-weight="700">Buyer</text>
-    <text x="1035" y="218" text-anchor="middle" font-size="16" fill="#5c677d">holds the right</text>
+    <text x="1035" y="218" text-anchor="middle" font-size="16" style="fill:#5F5850">holds the right</text>
     <!-- position -->
-    <rect x="400" y="20" width="320" height="120" rx="16" fill="#e3f1ea" stroke="#1f6f50" stroke-width="2"/>
-    <text x="560" y="62" text-anchor="middle" font-size="24" font-weight="700" fill="#1f6f50">Position</text>
+    <rect x="400" y="20" width="320" height="120" rx="20" fill="rgba(255,90,31,0.14)" stroke="#FF5A1F" stroke-width="2"/>
+    <text x="560" y="62" text-anchor="middle" font-size="24" font-weight="800" style="fill:#C2410C">Position</text>
     <text x="560" y="92" text-anchor="middle" font-size="17">exactly n options' collateral</text>
     <text x="560" y="118" text-anchor="middle" font-size="17">at the writer's own stake key</text>
     <!-- listing -->
-    <rect x="400" y="260" width="320" height="110" rx="16" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <rect x="400" y="260" width="320" height="110" rx="16" style="fill:#FFFFFF" stroke="#17130F" stroke-width="2"/>
     <text x="560" y="302" text-anchor="middle" font-size="24" font-weight="700">Listing</text>
     <text x="560" y="332" text-anchor="middle" font-size="17">n option tokens at a fixed price</text>
     <!-- arrows -->
-    <path d="M170 170 C 260 120, 300 90, 398 80" fill="none" stroke="#1f6f50" stroke-width="3" marker-end="url(#arrg)"/>
-    <text x="0" y="118" font-size="17" fill="#1f6f50" font-weight="700">1 Write: lock, mint n</text>
-    <path d="M170 220 C 260 270, 300 300, 398 312" fill="none" stroke="#14213d" stroke-width="3" marker-end="url(#arr)"/>
+    <path d="M170 170 C 260 120, 300 90, 398 80" fill="none" stroke="#17130F" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="0" y="118" font-size="17" style="fill:#17130F" font-weight="700">1 Write: lock, mint n</text>
+    <path d="M170 220 C 260 270, 300 300, 398 312" fill="none" stroke="#17130F" stroke-width="3" marker-end="url(#arr)"/>
     <text x="210" y="320" font-size="17" font-weight="700">same tx: list</text>
-    <path d="M948 300 L 722 315" fill="none" stroke="#14213d" stroke-width="3" marker-end="url(#arr)"/>
+    <path d="M948 300 L 722 315" fill="none" stroke="#17130F" stroke-width="3" marker-end="url(#arr)"/>
     <text x="770" y="290" font-size="17" font-weight="700">2 Fill: pay premium</text>
-    <text x="770" y="358" font-size="15" fill="#5c677d">10% fee, from the seller's side</text>
-    <path d="M948 175 L 722 95" fill="none" stroke="#1f6f50" stroke-width="3" marker-end="url(#arrg)"/>
-    <text x="760" y="40" font-size="17" fill="#1f6f50" font-weight="700">3 Exercise: burn k, pay strike,</text>
-    <text x="760" y="62" font-size="17" fill="#1f6f50" font-weight="700">take k × collateral</text>
+    <text x="770" y="358" font-size="15" style="fill:#5F5850">10% fee, from the seller's side</text>
+    <path d="M948 175 L 722 95" fill="none" stroke="#17130F" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="760" y="40" font-size="17" style="fill:#17130F" font-weight="700">3 Exercise: burn k, pay strike,</text>
+    <text x="760" y="62" font-size="17" style="fill:#17130F" font-weight="700">take k × collateral</text>
     <!-- bottom notes -->
-    <text x="0" y="410" font-size="18" fill="#5c677d">Writer, any time: Close (burn own options, release collateral) · After expiry: Reclaim what is left · Seller: Cancel a listing</text>
+    <text x="0" y="410" font-size="18" style="fill:#5F5850">Writer, any time: Close (burn own options, release collateral) · After expiry: Reclaim what is left · Seller: Cancel a listing</text>
   </svg>
-  <div class="foot"><span>Sworn</span><span>5</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>5</span></div>
 </section>
 
 <!-- 6. Why no default -->
@@ -188,12 +203,12 @@
   </div>
   <svg width="1120" height="110" viewBox="0 0 1120 110" style="margin-top:18px">
     <text x="0" y="30" font-size="20" font-weight="700">Invariant</text>
-    <rect x="0" y="45" width="760" height="40" rx="8" fill="#e3f1ea" stroke="#1f6f50"/>
-    <text x="576" y="72" font-size="17" fill="#1f6f50" font-weight="700">collateral locked</text>
-    <rect x="0" y="45" width="560" height="40" rx="8" fill="#14213d" opacity=".88"/>
-    <text x="16" y="72" font-size="19" fill="#fff" font-weight="700">option tokens in circulation ≤ what is locked</text>
+    <rect x="0" y="45" width="760" height="40" rx="8" fill="rgba(255,90,31,0.14)" stroke="#FF5A1F"/>
+    <text x="576" y="72" font-size="17" style="fill:#C2410C" font-weight="800">collateral locked</text>
+    <rect x="0" y="45" width="560" height="40" rx="8" style="fill:#17130F" opacity=".88"/>
+    <text x="16" y="72" font-size="19" style="fill:#FFFFFF" font-weight="700">option tokens in circulation ≤ what is locked</text>
   </svg>
-  <div class="foot"><span>Sworn</span><span>6</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>6</span></div>
 </section>
 
 <!-- 7. Cardano native -->
@@ -201,15 +216,15 @@
   <p class="kicker">Built for Cardano</p>
   <h2>Your collateral keeps staking. Your vote stays yours.</h2>
   <svg width="1120" height="190" viewBox="0 0 1120 190">
-    <text x="0" y="26" font-size="19" fill="#5c677d">A Position's address</text>
-    <rect x="0" y="40" width="1120" height="110" rx="16" fill="#fff" stroke="#14213d" stroke-width="2"/>
-    <rect x="16" y="56" width="520" height="78" rx="12" fill="#14213d"/>
-    <text x="276" y="90" text-anchor="middle" font-size="22" fill="#fff" font-weight="700">payment part: the sworn_option script</text>
-    <text x="276" y="118" text-anchor="middle" font-size="17" fill="#cbd5e1">guards the collateral</text>
-    <rect x="584" y="56" width="520" height="78" rx="12" fill="#e3f1ea" stroke="#1f6f50"/>
-    <text x="844" y="90" text-anchor="middle" font-size="22" fill="#1f6f50" font-weight="700">stake part: the writer's own key</text>
-    <text x="844" y="118" text-anchor="middle" font-size="17" fill="#1f6f50">rewards and governance stay with the writer</text>
-    <text x="0" y="182" font-size="17" fill="#5c677d">Checked on-chain: every continuing Position keeps its exact address, stake key included.</text>
+    <text x="0" y="26" font-size="19" style="fill:#5F5850">A Position's address</text>
+    <rect x="0" y="40" width="1120" height="110" rx="16" style="fill:#FFFFFF" stroke="#17130F" stroke-width="2"/>
+    <rect x="16" y="56" width="520" height="78" rx="12" style="fill:#17130F"/>
+    <text x="276" y="90" text-anchor="middle" font-size="22" style="fill:#FFFFFF" font-weight="700">payment part: the sworn_option script</text>
+    <text x="276" y="118" text-anchor="middle" font-size="17" style="fill:#D9D3CB">guards the collateral</text>
+    <rect x="584" y="56" width="520" height="78" rx="12" style="fill:#FFE6D9"/>
+    <text x="844" y="90" text-anchor="middle" font-size="22" style="fill:#17130F" font-weight="700">stake part: the writer's own key</text>
+    <text x="844" y="118" text-anchor="middle" font-size="17" style="fill:#17130F">rewards and governance stay with the writer</text>
+    <text x="0" y="182" font-size="17" style="fill:#5F5850">Checked on-chain: every continuing Position keeps its exact address, stake key included.</text>
   </svg>
   <div class="cols" style="margin-top:14px; gap:32px">
     <ul>
@@ -221,7 +236,7 @@
       <li>Scaffolded with <strong>cardano-init</strong>: Aiken, MeshJS, Yaci DevKit.</li>
     </ul>
   </div>
-  <div class="foot"><span>Sworn</span><span>7</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>7</span></div>
 </section>
 
 <!-- 8. Business model -->
@@ -235,21 +250,21 @@
       <p class="muted">Example: 1,000 calls sold at 5 ADA = 5,000 ADA of premium → 500 ADA to the treasury.</p>
     </div>
     <svg width="520" height="330" viewBox="0 0 520 330">
-      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker></defs>
-      <rect x="170" y="0" width="180" height="64" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:#17130F"/></marker></defs>
+      <rect x="170" y="0" width="180" height="64" rx="12" style="fill:#FFFFFF" stroke="#17130F" stroke-width="2"/>
       <text x="260" y="40" text-anchor="middle" font-size="21" font-weight="700">Premium 100</text>
-      <path d="M220 66 L 110 140" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
-      <path d="M300 66 L 410 140" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
-      <rect x="0" y="142" width="220" height="64" rx="12" fill="#e3f1ea" stroke="#1f6f50"/>
-      <text x="110" y="182" text-anchor="middle" font-size="20" font-weight="700" fill="#1f6f50">Seller gets 90</text>
-      <rect x="300" y="142" width="220" height="64" rx="12" fill="#fff" stroke="#14213d"/>
+      <path d="M220 66 L 110 140" stroke="#17130F" stroke-width="3" marker-end="url(#a2)"/>
+      <path d="M300 66 L 410 140" stroke="#17130F" stroke-width="3" marker-end="url(#a2)"/>
+      <rect x="0" y="142" width="220" height="64" rx="12" style="fill:#FFE6D9"/>
+      <text x="110" y="182" text-anchor="middle" font-size="20" font-weight="700" style="fill:#17130F">Seller gets 90</text>
+      <rect x="300" y="142" width="220" height="64" rx="12" style="fill:#FFFFFF" stroke="#17130F"/>
       <text x="410" y="182" text-anchor="middle" font-size="20" font-weight="700">Fee 10</text>
-      <path d="M410 208 L 410 252" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
-      <rect x="300" y="254" width="220" height="64" rx="12" fill="#14213d"/>
-      <text x="410" y="292" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Treasury (2-of-3)</text>
+      <path d="M410 208 L 410 252" stroke="#17130F" stroke-width="3" marker-end="url(#a2)"/>
+      <rect x="300" y="254" width="220" height="64" rx="12" style="fill:#17130F"/>
+      <text x="410" y="292" text-anchor="middle" font-size="19" font-weight="700" style="fill:#FFFFFF">Treasury (2-of-3)</text>
     </svg>
   </div>
-  <div class="foot"><span>Sworn</span><span>8</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>8</span></div>
 </section>
 
 <!-- 9. Proof -->
@@ -262,9 +277,9 @@
     <tr><td>Devnet end-to-end</td><td>Earn → fill → exercise → cancel → close → reclaim for a call and a put, every token balance asserted exactly. <code>just test</code>: ~2 minutes.</td></tr>
     <tr><td><strong>17</strong> preprod transactions</td><td>The scripted demo on real wallets: both lifecycles, a fee sweep, a 2-of-3 treasury payout. Every hash is in the README.</td></tr>
     <tr><td>Golden vector</td><td>The option's token name is computed identically in Aiken and TypeScript, pinned in both test suites.</td></tr>
-    <tr><td>Web app</td><td>Earn, Protect, Market, Portfolio with a CIP-30 wallet, full cost shown before every signature.</td></tr>
+    <tr><td><strong>46</strong> web tests</td><td>Full cost before signing, payoff and breakeven of every ticket, the minimum order, Portfolio history; mutation-checked too. <code>just build</code> and <code>just test</code> pass from a clean clone.</td></tr>
   </table>
-  <div class="foot"><span>Sworn</span><span>9</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>9</span></div>
 </section>
 
 <!-- 10. The app -->
@@ -281,7 +296,7 @@
       <div class="shotcap">Before signing: the full change to your wallet, fee and deposits included.</div>
     </div>
   </div>
-  <div class="foot"><span>Sworn</span><span>10</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>10</span></div>
 </section>
 
 <!-- 11. Roadmap -->
@@ -295,12 +310,12 @@
       <li><strong>Fee waiver</strong> below a minimum, so small trades carry no fee output.</li>
     </ul>
     <ul>
-      <li>Finished product design and a hosted app.</li>
+      <li>A hosted app, and selling options you hold back to the market.</li>
       <li>More underlyings: any Cardano native token can back a call.</li>
       <li>Market-maker tooling: write and quote series programmatically from the off-chain library.</li>
     </ul>
   </div>
-  <div class="foot"><span>Sworn</span><span>11</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>11</span></div>
 </section>
 
 <!-- 12. Team -->
@@ -309,7 +324,8 @@
   <h1 style="font-size:54px">Samuel Chuku · Hirving Labs</h1>
   <p style="max-width:900px">Sworn: fully collateralised options on Cardano. Earn yield on ADA without giving up staking; protect it without trusting an oracle.</p>
   <p class="muted" style="margin-top:40px">Built with IOG's contracts-library and cardano-init, Aiken, MeshJS, Yaci DevKit and Demeter.<br>Prototype, not audited. Test network only.</p>
-  <div class="foot"><span>Sworn</span><span>12</span></div>
+  <img src="../../web/src/illustrations/sealed.svg" alt="" style="position:absolute; right:80px; bottom:90px; width:240px; height:180px">
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>12</span></div>
 </section>
 
 <script>
@@ -318,7 +334,7 @@
     img.addEventListener("error", () => {
       const box = document.createElement("div");
       box.className = "shot";
-      box.style.cssText = "height:360px;display:flex;align-items:center;justify-content:center;border-style:dashed;color:#5c677d;font-size:18px;background:#fff";
+      box.style.cssText = "height:360px;display:flex;align-items:center;justify-content:center;border-style:dashed;color:#5F5850;font-size:18px;background:#FFFFFF";
       box.textContent = "Screenshot pending: " + img.getAttribute("src");
       img.replaceWith(box);
     });

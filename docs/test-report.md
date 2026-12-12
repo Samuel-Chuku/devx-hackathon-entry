@@ -1,13 +1,14 @@
 # Sworn test report
 
-Date: 2026-12-12. Commit tested: `ace57a0` (plus this report).
+Date: 2026-12-12. Clean clone of commit `673d7a1` (the redesigned web app); the web unit tests below were added on top of it and run with the web component's own `test` and `build` targets.
 
 ## Summary
 
-- **`just build` and `just test` pass from a clean clone**, devnet end-to-end test included. The repo was cloned into an empty folder with no `.env` secrets and no `node_modules`: `just build` took 44 s, `just test` 2 min 4 s.
-- **120 automated checks pass, none fail**: 82 Aiken checks, 33 off-chain unit tests, 1 devnet end-to-end test, 4 web unit tests (the off-chain count of 34 includes the end-to-end test, which is skipped when no devnet is up and runs inside `just test-integration`).
+- **`just build` and `just test` pass from a clean clone**, devnet end-to-end test included. The repo was cloned into an empty folder with no `.env` secrets and no `node_modules`: `just build` took 2 min 8 s (most of it installing the web app's packages), `just test` 2 min 16 s. An earlier clean clone, before the web redesign (`ace57a0`), took 44 s and 2 min 4 s.
+- **162 automated checks pass, none fail**: 82 Aiken checks, 33 off-chain unit tests, 1 devnet end-to-end test, 46 web unit tests (the off-chain count of 34 includes the end-to-end test, which is skipped when no devnet is up and runs inside `just test-integration`).
 - **Every rule in design §14 has a test that fails when the rule is broken.** Each rule was mutation-checked: deleted in a scratch copy, then `aiken check` run, which turned that rule's own test red. One rule (`k > 0` on Exercise and Close) is redundant: its test stays red without it, because another rule already rejects the same transaction (see below).
-- **On preprod**, the scripted demo ran 17 transactions on real wallets, and the web app was used with a CIP-30 wallet (Eternl) to get test dollars, buy, exercise and write.
+- **The web app's money logic is mutation-checked too**: 12 deliberate breaks (history read wrong, payoff signs flipped, minimum order rounded down, money rounded, expired listings shown, …), each caught by a web test.
+- **On preprod**, the scripted demo ran 17 transactions on real wallets, and the first version of the web app was used with a CIP-30 wallet (Eternl) to get test dollars, buy, exercise and write. The redesigned app has been checked against live preprod data in a browser; the signing run-through with Eternl is being repeated on it (see the last table).
 
 ## How the on-chain tests are built
 
@@ -48,15 +49,22 @@ Valid-path tests that must pass: `write_call`, `write_put`, `write_and_list`, `e
 
 - **Unit tests (33)**: datum encodings and round trips, the series-id golden vector (byte for byte against Aiken's `cbor.serialise`), strike and fee arithmetic, collateral values (including a put closed to zero), reading the stake key from a base address (the S0 spike mistake that stranded 5 tADA), Settings encoding and decoding, script derivation, the tUSD faucet's policy id and amount guard.
 - **Devnet end-to-end (`just test`)**: on a fresh Yaci devnet, for one call and one put: get test dollars, Earn (write 3 and list), Fill 2 (seller and fee payments checked, tagged), Exercise 1 (writer's payment checked, tagged), Cancel, Close 1, then after expiry Reclaim both Positions in one transaction. Every token balance is asserted exactly at the end, along with each Position's outstanding count and collateral after every step.
-- **Web (4)**: the full-cost calculation shown before signing, and the amount and strike formats.
+- **Web (46)**, all logic that decides money or what the user is shown, tested without rendering:
+  - *Full cost before signing (4)*: the wallet's change from a built transaction, fee, deposits and top-ups included.
+  - *Payoff (18)*: for writing a call or a put and buying either, paid in ADA or tUSD: each breakeven is where the profit/loss line really crosses zero; a buyer can never lose more than the premium and a writer never make more than it; the preprod demo listing (10 ADA at $0.80 for 5 ADA) breaks even at $1.60. The minimum order: the fewest options reaching 20 ADA / 20 tUSD, capped at the whole listing, which is always allowed.
+  - *History (11)*: built from Blockfrost-shaped transactions with the real datum encoders. Premium earned counts only datum-tagged Fill payments, subtracts the deposit a sold-out listing hands back, keeps tUSD apart, and ignores change, reference inputs and transactions without a listing. Exercised / closed / reclaimed: a holder exercising your options, you exercising someone else's, closing part or all of a Position early (a close, not a reclaim), reclaiming after expiry; reference and collateral inputs, newly written Positions and listing datums are not events.
+  - *Market (5)*: only live listings with known terms; soonest expiry first, then strike; within a series ADA prices before tUSD, cheapest first; kind filter and search.
+  - *Formats (8)*: grouped amounts with their unit, every significant decimal kept, strikes exact, a breakeven never displayed equal to its strike, minute countdowns, series labels.
+
+**Web mutation check.** Each of these was applied to the source in turn and the web tests run; every one turned a test red: own close counted as a holder's exercise; a sold-out listing's deposit counted as premium; reference inputs counted; change counted as premium; a reclaim before expiry; the put breakeven sign; the minimum order rounded down; the whole listing refused below the minimum; the call writer's upside sign; ADA-before-tUSD ordering; expired listings shown; money rounded to two decimals. (The reclaim-before-expiry break was missed at first; the "closing all of it early" test was added for it.)
 
 ## Not covered by automated tests, and why
 
 | What | Why | How it was checked instead |
 |---|---|---|
-| CIP-30 signing in the browser | Needs a real wallet extension and a person to approve | By hand on preprod with Eternl: test dollars, buying puts and calls, exercising, writing |
-| Web pages beyond the cost logic | No component tests in the hackathon scope | By hand; transactions also built in-browser on preprod with the review figures checked (4 calls at 5 ADA: 20.29 ADA in total) |
-| The web app's one-transaction-at-a-time lock | Added after a double-spend refusal found by hand; needs two wallet signatures in a row to exercise | Reproduced by hand before the fix; the lock itself is not yet re-tested in a browser |
+| CIP-30 signing in the browser | Needs a real wallet extension and a person to approve | By hand on preprod with Eternl on the first version of the app: test dollars, buying puts and calls, exercising, writing. Being repeated on the redesigned app: every action on every page |
+| Rendering of the web pages | The logic behind them is unit-tested above; no component or visual tests in the hackathon scope | Headless Chrome screenshots of every page at 1440×900 and 1920×1080, light and dark, sidebar expanded and collapsed, compared against the design system. Portfolio and Market were also checked against live preprod data through a read-only stand-in wallet (public demo addresses, cannot sign), and a real purchase was built in-browser and its review checked: 5.00 ADA premium (4.50 to the seller, 0.50 fee) + 0.68 ADA deposit top-up + 0.27 ADA network fee = 5.95 ADA |
+| The web app's one-transaction-at-a-time lock | Added after a double-spend refusal found by hand; needs two wallet signatures in a row to exercise | Reproduced by hand before the fix; part of the Eternl run-through on the redesigned app |
 | Treasury 2-of-3 rule | The treasury is outside design §14 and the devnet e2e | On a devnet: a 1-of-3 payout was rejected by the script, 2-of-3 built; on preprod the demo paid out with 2 of 3 signatures |
 | Reference scripts | The e2e attaches scripts inline | Every preprod demo transaction and the devnet rehearsal used the published reference scripts |
 | Market-wide Position lookup (`script1…` credential) | Yaci Store (devnet) does not support it | Checked against Demeter on preprod: the web Market and the demo both use it |
