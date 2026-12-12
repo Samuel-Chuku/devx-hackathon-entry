@@ -1,0 +1,339 @@
+import "./shell.css";
+
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { mintTestDollars } from "sworn-off-chain";
+
+import { keyMissing, NETWORK, provider, QUOTE } from "../chain";
+import { amt, shortAddr } from "../format";
+import { Button, Pill, Segmented } from "../ui/controls";
+import { Notice } from "../ui/display";
+import { Briefcase, Copy, Droplets, ExternalLink, LayoutGrid, Moon, ShieldCheck, Sun, TrendingUp, Wallet, X } from "../ui/icons";
+import { TxAction } from "../ui/Tx";
+import { useWallet } from "../wallet";
+import { useTheme } from "./theme";
+
+// The app shell (components.md §1): the always-dark rail (logo, four pages,
+// "Get test dollars", network), the top bar (page title, theme switch,
+// network pill, wallet pill) and the page container. Under 960px the rail
+// becomes a bottom tab bar.
+
+export const PAGES = [
+  { id: "earn", title: "Earn", Icon: TrendingUp },
+  { id: "protect", title: "Protect", Icon: ShieldCheck },
+  { id: "market", title: "Market", Icon: LayoutGrid },
+  { id: "portfolio", title: "Portfolio", Icon: Briefcase },
+] as const;
+export type PageId = (typeof PAGES)[number]["id"];
+
+type ShellState = { openFaucet: () => void; openWallet: () => void };
+const ShellCtx = createContext<ShellState>({ openFaucet: () => {}, openWallet: () => {} });
+/** Open the faucet panel or the wallet picker from anywhere (empty states, tickets). */
+export const useShell = () => useContext(ShellCtx);
+
+export function Shell({ page, children }: { page: PageId; children: ReactNode }) {
+  const [faucet, setFaucet] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const title = PAGES.find((p) => p.id === page)!.title;
+  return (
+    <ShellCtx.Provider value={{ openFaucet: () => setFaucet(true), openWallet: () => setPicker(true) }}>
+      <div className="sw-app">
+        <Rail page={page} faucetOpen={faucet} onFaucet={() => setFaucet((f) => !f)} />
+        <div className="sw-main">
+          <header className="sw-topbar">
+            <div className="sw-topbar__title">{title}</div>
+            <div className="sw-topbar__right">
+              <ThemeSwitch />
+              <Pill>Preprod</Pill>
+              <WalletPill picker={picker} setPicker={setPicker} onFaucet={() => setFaucet(true)} />
+            </div>
+          </header>
+          <main className="sw-page">
+            <Notices />
+            {children}
+          </main>
+        </div>
+        <BottomBar page={page} />
+        <Faucet open={faucet} onClose={() => setFaucet(false)} />
+      </div>
+    </ShellCtx.Provider>
+  );
+}
+
+function Rail({ page, faucetOpen, onFaucet }: { page: PageId; faucetOpen: boolean; onFaucet: () => void }) {
+  return (
+    <nav className="sw-rail" aria-label="Sworn">
+      <a className="sw-rail__logo" href="#earn" aria-label="Sworn, Earn">
+        <img src="/brand/logo-mark.svg" alt="" width={28} height={28} />
+        <span className="sw-rail__word">sworn</span>
+      </a>
+      <div className="sw-rail__nav">
+        {PAGES.map(({ id, title, Icon }) => (
+          <a key={id} className="sw-rail__item" href={`#${id}`} aria-current={id === page ? "page" : undefined}>
+            <Icon />
+            {title}
+          </a>
+        ))}
+      </div>
+      <div className="sw-rail__foot">
+        <button type="button" className="sw-rail__item" aria-expanded={faucetOpen} onClick={onFaucet}>
+          <Droplets />
+          Get test dollars
+        </button>
+        <div className="sw-rail__divider" />
+        <div className="sw-rail__net">Preprod</div>
+      </div>
+    </nav>
+  );
+}
+
+function BottomBar({ page }: { page: PageId }) {
+  return (
+    <nav className="sw-bottombar" aria-label="Sworn">
+      {PAGES.map(({ id, title, Icon }) => (
+        <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}>
+          <Icon />
+          {title}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function ThemeSwitch() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <Segmented
+      label="Theme"
+      value={theme}
+      onChange={setTheme}
+      options={[
+        { value: "light", label: <Sun />, aria: "Light theme", icon: true },
+        { value: "dark", label: <Moon />, aria: "Dark theme", icon: true },
+      ]}
+    />
+  );
+}
+
+/** Close a popover on Escape or a click outside `ref`. */
+function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+function WalletPill({
+  picker,
+  setPicker,
+  onFaucet,
+}: {
+  picker: boolean;
+  setPicker: (v: boolean) => void;
+  onFaucet: () => void;
+}) {
+  const { installed, wallet, walletName, address, balances, connect, disconnect, error } = useWallet();
+  const ref = useDismiss(picker, () => setPicker(false));
+  const [copied, setCopied] = useState(false);
+
+  if (!wallet || !address) {
+    return (
+      <div className="sw-anchor" ref={ref}>
+        <Button variant="ink" onClick={() => setPicker(!picker)} aria-expanded={picker}>
+          <Wallet />
+          Connect wallet
+        </Button>
+        {picker && (
+          <div className="sw-pop" role="menu" aria-label="Choose a wallet">
+            {installed.length === 0 ? (
+              <div className="sw-pop__note">No Cardano wallet found. Install Eternl or Lace.</div>
+            ) : (
+              installed.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="menuitem"
+                  className="sw-pop__row"
+                  onClick={async () => {
+                    await connect(w.id);
+                  }}
+                >
+                  <img src={w.icon} alt="" />
+                  {w.name}
+                </button>
+              ))
+            )}
+            {error && <div className="sw-pop__note sw-pop__note--error">{error}</div>}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="sw-anchor" ref={ref}>
+      <button type="button" className="sw-wpill" aria-expanded={picker} aria-label="Wallet menu" onClick={() => setPicker(!picker)}>
+        <span className="sw-wpill__bal">{amt(balances.get("lovelace") ?? 0n, "ADA")}</span>
+        <span className="sw-wpill__div" />
+        <span className="sw-wpill__addr">{shortAddr(address)}</span>
+        <span className="sw-wpill__avatar">{(walletName ?? "W").slice(0, 1).toUpperCase()}</span>
+      </button>
+      {picker && (
+        <div className="sw-pop" role="menu" aria-label="Wallet">
+          <div className="sw-pop__note">
+            {amt(balances.get(QUOTE) ?? 0n, "tUSD")} · {walletName}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            className="sw-pop__row"
+            onClick={() => {
+              void navigator.clipboard?.writeText(address).then(() => setCopied(true));
+              setTimeout(() => setCopied(false), 2000);
+            }}
+          >
+            <Copy />
+            {copied ? "Address copied" : "Copy address"}
+          </button>
+          <a
+            role="menuitem"
+            className="sw-pop__row"
+            href={`https://preprod.cardanoscan.io/address/${address}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ExternalLink />
+            View on explorer
+          </a>
+          <button
+            type="button"
+            role="menuitem"
+            className="sw-pop__row sw-pop__mobile"
+            onClick={() => {
+              setPicker(false);
+              onFaucet();
+            }}
+          >
+            <Droplets />
+            Get test dollars
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="sw-pop__row"
+            onClick={() => {
+              setPicker(false);
+              disconnect();
+            }}
+          >
+            <X />
+            Disconnect
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The tUSD faucet: unbacked test dollars, up to 1,000 per transaction. */
+function Faucet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { wallet, balances } = useWallet();
+  const { openWallet } = useShell();
+  // Kept mounted while closed, so a transaction in flight keeps its state.
+  return (
+    <section className="sw-faucet" hidden={!open} aria-label="Get test dollars">
+      <div className="sw-faucet__head">
+        <h2>Get test dollars</h2>
+        <button type="button" className="sw-iconbtn" aria-label="Close" onClick={onClose}>
+          <X />
+        </button>
+      </div>
+      <p>
+        tUSD is an unbacked test stand-in for USDCx on preprod. Anyone can mint up to 1,000 per transaction. It has no
+        value.
+      </p>
+      {wallet ? (
+        <>
+          <p>Wallet: {amt(balances.get(QUOTE) ?? 0n, "tUSD")}</p>
+          <TxAction
+            label="Get test dollars"
+            icon={<Droplets />}
+            variant="ink"
+            size="lg"
+            build={async () =>
+              (await mintTestDollars({ provider, network: NETWORK, wallet, amount: 1_000_000_000n })).built
+            }
+            details={() => [{ label: "Minted to your wallet", value: amt(1_000_000_000n, "tUSD") }]}
+            doneText={() => "1,000 tUSD is in your wallet."}
+            doneArt="none"
+          />
+        </>
+      ) : (
+        <Button variant="ink" size="lg" block onClick={openWallet}>
+          <Wallet />
+          Connect wallet
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** Setup, pause and provider notices, above every page. */
+function Notices() {
+  const { settings, error, refresh, wallet, hasStakeKey } = useWallet();
+  const items: ReactNode[] = [];
+  if (keyMissing) {
+    items.push(
+      <Notice key="key">
+        DEMETER_API_KEY is missing, so the app cannot read the chain. Put it in web/.env and restart <code>just web</code>.
+      </Notice>,
+    );
+  }
+  if (settings?.current.paused) {
+    items.push(
+      <Notice key="paused">
+        Sworn is paused. Writing and buying are off. Exercising, closing, reclaiming and cancelling still work.
+      </Notice>,
+    );
+  }
+  if (error) {
+    items.push(
+      <Notice key="err">
+        {error}{" "}
+        <Button size="sm" onClick={() => void refresh()}>
+          Try again
+        </Button>
+      </Notice>,
+    );
+  }
+  if (wallet && !hasStakeKey) {
+    items.push(
+      <Notice key="stake">
+        This wallet address has no stake key. You can buy and exercise, but writing needs one, because your collateral
+        keeps staking to you.
+      </Notice>,
+    );
+  }
+  return items.length ? <div className="sw-page__notices">{items}</div> : null;
+}
+
+/** Page header (§2): H1 + one sentence, optional controls on the right. */
+export function PageHead({ title, sub, right }: { title: string; sub: string; right?: ReactNode }) {
+  return (
+    <div className="sw-pagehead">
+      <div>
+        <h1>{title}</h1>
+        <p>{sub}</p>
+      </div>
+      {right}
+    </div>
+  );
+}

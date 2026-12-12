@@ -1,0 +1,164 @@
+/* =========================================================================
+   Sworn design tokens  ·  web/src/styles/tokens.css
+   -------------------------------------------------------------------------
+   This file is the single source of every colour, size, radius, shadow and
+   font in the app. Rules:
+   1. Never hardcode a value in a component if a token for it exists here.
+   2. Never declare a new --sw-* token inside a component file. Add it here.
+   3. Every spacing / size is a multiple of 4px (--sw-u).
+   4. Light is the default (:root). Dark is [data-theme="dark"] on <html>.
+      Components never branch on the theme; they only read tokens.
+   ========================================================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+:root {
+  /* ---------- grid ---------- */
+  --sw-u: 4px;
+  --sw-1: 4px;   --sw-2: 8px;   --sw-3: 12px;  --sw-4: 16px;
+  --sw-5: 20px;  --sw-6: 24px;  --sw-8: 32px;  --sw-10: 40px;
+  --sw-12: 48px; --sw-16: 64px; --sw-20: 80px;
+
+  /* ---------- light palette ---------- */
+  --sw-ground:      #F4F2EE;  /* page: warm light grey, never pure white      */
+  --sw-surface:     #FFFFFF;  /* cards, panels                                 */
+  --sw-surface-2:   #F8F6F3;  /* inputs, inset wells, table header, segments   */
+  --sw-line:        #E7E2DB;  /* hairline borders, dividers, gridlines          */
+
+  --sw-ink:         #17130F;  /* primary text (15.9:1 on surface)               */
+  --sw-ink-2:       #5F5850;  /* secondary text, labels (7.0:1)                 */
+  --sw-ink-3:       #9A928A;  /* decimals, axis labels, disabled. ≥14px only (3.06:1) */
+
+  /* The one idea: orange = a live sworn promise (see SKILL.md, Law 1) */
+  --sw-promise:      #FF5A1F; /* fills, chart strokes, the one CTA             */
+  --sw-promise-ink:  #17130F; /* text ON a promise fill (5.9:1)                */
+  --sw-promise-text: #C2410C; /* promise as text on light surfaces (5.2:1)     */
+  --sw-promise-wash: rgba(255, 90, 31, 0.14); /* chart area, row highlight     */
+
+  /* Option kind: the only other colours with meaning */
+  --sw-call:        #FFE6D9;  /* peach tint: calls / Earn                      */
+  --sw-put:         #DCE4F7;  /* periwinkle tint: puts / Protect               */
+
+  /* Signed change only: price deltas and P/L numbers. Never fills, never buttons. */
+  --sw-up:          #12805C;  /* 4.9:1 on surface */
+  --sw-down:        #D93636;  /* 4.6:1 on surface */
+
+  /* Sidebar is always dark, in both themes */
+  --sw-rail:        #17130F;
+  --sw-rail-ink:    #F4F2EE;
+  --sw-rail-ink-2:  #9A928A;
+  --sw-rail-active: #2A241E;
+
+  /* Tooltip / value tag: always dark ink pill */
+  --sw-tag-bg:      #17130F;
+  --sw-tag-ink:     #FFFFFF;
+
+  /* ---------- radius ---------- */
+  --sw-r-sm:   8px;   /* chips inside cards, icon wells                     */
+  --sw-r-md:   14px;  /* inputs, inner panels, table container              */
+  --sw-r-lg:   20px;  /* cards                                              */
+  --sw-r-xl:   28px;  /* the payoff ticket                                  */
+  --sw-r-pill: 999px; /* buttons, segments, badges, tags                    */
+
+  /* ---------- borders ---------- */
+  --sw-hair:   1px solid var(--sw-line);
+  --sw-edge:   1.5px solid var(--sw-ink); /* ONLY the promise button */
+
+  /* ---------- shadow ---------- */
+  /* Surfaces are flat. The single shadow in the system belongs to the
+     promise button: a hard ink offset, no blur. */
+  --sw-shadow-promise:        3px 3px 0 0 var(--sw-ink);
+  --sw-shadow-promise-press:  1px 1px 0 0 var(--sw-ink);
+  --sw-shadow-pop:            0 0 0 1px var(--sw-line); /* menus: outline, not blur */
+
+  /* ---------- type ---------- */
+  --sw-font:      "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sw-mono:      "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --sw-t-hero:    56px; /* landing headline, payoff ticket premium          */
+  --sw-t-num-xl:  44px; /* page balances                                    */
+  --sw-t-num-lg:  32px; /* stat blocks                                      */
+  --sw-t-h1:      28px;
+  --sw-t-h2:      20px;
+  --sw-t-h3:      16px;
+  --sw-t-body:    14px;
+  --sw-t-small:   12px;
+  --sw-t-micro:   11px; /* axis labels, table headers (uppercase allowed here only) */
+
+  --sw-w-reg: 500; --sw-w-med: 600; --sw-w-bold: 700; --sw-w-heavy: 800;
+  --sw-lh-tight: 1.1; --sw-lh-body: 1.5;
+  --sw-track-num: -0.02em; /* big numbers */
+
+  /* ---------- texture ---------- */
+  /* Hatch = "cannot happen any more": max-loss zone, expired, reclaimed. */
+  --sw-hatch: repeating-linear-gradient(135deg,
+               transparent 0 6px, var(--sw-line) 6px 7px);
+  /* Stripe = "running out": the last 24h of an expiry bar. */
+  --sw-stripe: repeating-linear-gradient(135deg,
+               var(--sw-promise) 0 6px, rgba(255, 90, 31, 0.55) 6px 12px);
+
+  /* ---------- motion ---------- */
+  --sw-ease: cubic-bezier(.2, .7, .2, 1);
+  --sw-fast: 120ms;
+  --sw-mid:  200ms;
+
+  /* ---------- layout ---------- */
+  --sw-rail-w:   240px;
+  --sw-topbar-h: 64px;
+  --sw-max:      1280px;
+  --sw-gutter:   24px;
+  --sw-focus:    0 0 0 2px var(--sw-surface), 0 0 0 4px var(--sw-promise);
+}
+
+[data-theme="dark"] {
+  --sw-ground:      #1A1714;  /* warm charcoal, never black                    */
+  --sw-surface:     #231F1B;
+  --sw-surface-2:   #2C2722;
+  --sw-line:        #3A332C;
+
+  --sw-ink:         #F4F0EA;  /* 14.4:1 */
+  --sw-ink-2:       #B5ADA3;  /* 7.4:1  */
+  --sw-ink-3:       #857C72;  /* 4.0:1  */
+
+  --sw-promise:      #FF6A2B;
+  --sw-promise-ink:  #1A1714; /* 6.3:1 */
+  --sw-promise-text: #FF6A2B; /* 5.7:1 on surface */
+  --sw-promise-wash: rgba(255, 106, 43, 0.16);
+
+  --sw-call:        #3A2619;
+  --sw-put:         #1F2738;
+
+  --sw-up:          #3FBF8A;
+  --sw-down:        #FF6B6B;
+
+  --sw-rail:        #12100D;
+  --sw-rail-ink:    #F4F0EA;
+  --sw-rail-ink-2:  #857C72;
+  --sw-rail-active: #2C2722;
+
+  --sw-tag-bg:      #F4F0EA;
+  --sw-tag-ink:     #1A1714;
+
+  /* In dark, the promise button's hard shadow is drawn in near-black */
+  --sw-edge:                  1.5px solid #0E0C0A;
+  --sw-shadow-promise:        3px 3px 0 0 #0E0C0A;
+  --sw-shadow-promise-press:  1px 1px 0 0 #0E0C0A;
+
+  --sw-hatch: repeating-linear-gradient(135deg,
+               transparent 0 6px, var(--sw-line) 6px 7px);
+  --sw-stripe: repeating-linear-gradient(135deg,
+               var(--sw-promise) 0 6px, rgba(255, 106, 43, 0.5) 6px 12px);
+}
+
+/* ---------- base ---------- */
+html { background: var(--sw-ground); color: var(--sw-ink); }
+body {
+  margin: 0; font-family: var(--sw-font); font-size: var(--sw-t-body);
+  line-height: var(--sw-lh-body); font-weight: var(--sw-w-reg);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;           /* every number lines up */
+}
+:focus-visible { outline: none; box-shadow: var(--sw-focus); border-radius: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
+}

@@ -1,0 +1,8 @@
+/* App-wide base on top of tokens.css (which sets html/body type and colours). */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { color: var(--sw-ink); background: var(--sw-ground); }
+a { color: inherit; }
+button, input { font-family: inherit; }
+code { font-family: var(--sw-mono); font-size: .92em; }
+.sw-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

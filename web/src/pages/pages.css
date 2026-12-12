@@ -1,0 +1,15 @@
+/* Page-level layout shared by the pages. */
+
+.sw-col { display: grid; gap: var(--sw-6); align-content: start; min-width: 0; }
+
+/* Numbered steps ("How a covered call works") */
+.sw-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sw-5); }
+.sw-steps li { display: grid; grid-template-columns: 32px 1fr; gap: var(--sw-4); align-items: start; }
+.sw-steps__n {
+  width: 32px; height: 32px; border-radius: var(--sw-r-sm); background: var(--sw-surface-2); color: var(--sw-ink);
+  display: inline-flex; align-items: center; justify-content: center; font: var(--sw-w-heavy) 13px/1 var(--sw-font);
+}
+.sw-steps__t { font: var(--sw-w-bold) var(--sw-t-body)/1.4 var(--sw-font); color: var(--sw-ink); }
+.sw-steps__b { margin-top: var(--sw-1); font: var(--sw-w-reg) var(--sw-t-body)/1.5 var(--sw-font); color: var(--sw-ink-2); }
+
+.sw-twofields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sw-3); }

@@ -13,6 +13,8 @@ type Installed = { id: string; name: string; icon: string };
 export type WalletState = {
   installed: Installed[];
   wallet?: BrowserWallet;
+  /** The connected wallet's display name (Eternl, Lace, …). */
+  walletName?: string;
   address?: string;
   /** Every address of the wallet, for the "full cost" calculation. */
   addresses: Set<string>;
@@ -47,6 +49,7 @@ export function useWallet(): WalletState {
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [installed, setInstalled] = useState<Installed[]>([]);
   const [wallet, setWallet] = useState<BrowserWallet>();
+  const [walletName, setWalletName] = useState<string>();
   const [address, setAddress] = useState<string>();
   const [addresses, setAddresses] = useState<Set<string>>(new Set());
   const [balances, setBalances] = useState<Map<string, bigint>>(new Map());
@@ -98,6 +101,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const used = await w.getUsedAddresses().catch(() => [] as string[]);
       setAddresses(new Set([change, ...used]));
       setAddress(change);
+      setWalletName(BrowserWallet.getInstalledWallets().find((x) => x.id === id)?.name ?? id);
       setWallet(w);
     } catch (e) {
       setError((e as Error).message ?? String(e));
@@ -106,6 +110,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     setWallet(undefined);
+    setWalletName(undefined);
     setAddress(undefined);
     setAddresses(new Set());
     setBalances(new Map());
@@ -116,7 +121,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ installed, wallet, address, addresses, hasStakeKey, balances, contract, settings, error, pending, epoch, begin, settle, connect, disconnect, refresh }}
+      value={{ installed, wallet, walletName, address, addresses, hasStakeKey, balances, contract, settings, error, pending, epoch, begin, settle, connect, disconnect, refresh }}
     >
       {children}
     </Ctx.Provider>
