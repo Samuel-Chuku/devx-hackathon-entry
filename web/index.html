@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sworn</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Mesh's Node dependencies read these globals at load time. -->
+    <script>
+      window.process = { env: {}, version: "v20.0.0", versions: {}, browser: true, nextTick: (f, ...a) => queueMicrotask(() => f(...a)) };
+      window.global = window;
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
