@@ -97,7 +97,7 @@ function Rail({
   return (
     <nav className="sw-rail" aria-label="Sworn">
       <div className="sw-rail__top">
-        <a className="sw-rail__logo" href="#earn" aria-label="Sworn, Earn">
+        <a className="sw-rail__logo" href="#" aria-label="Sworn, home">
           <img src="/brand/logo-mark.svg" alt="" width={28} height={28} />
           <span className="sw-rail__word">sworn</span>
         </a>
@@ -148,7 +148,7 @@ function BottomBar({ page }: { page: PageId }) {
   );
 }
 
-function ThemeSwitch() {
+export function ThemeSwitch() {
   const [theme, setTheme] = useTheme();
   return (
     <Segmented

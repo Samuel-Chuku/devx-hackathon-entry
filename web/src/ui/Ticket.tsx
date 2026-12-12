@@ -31,8 +31,8 @@ export function Ticket(props: {
   /** Inputs, in a fieldset that is disabled while a review is open. */
   inputs?: ReactNode;
   inputsLocked?: boolean;
-  /** The promise action (a TxAction), or Connect wallet. */
-  action: ReactNode;
+  /** The promise action (a TxAction), or Connect wallet. None on an example ticket. */
+  action?: ReactNode;
   /** "Example" etc. for a non-interactive ticket. */
   label?: string;
 }) {
@@ -87,7 +87,7 @@ export function Ticket(props: {
       </div>
 
       {/* Pinned: the promise action is always reachable without scrolling the page. */}
-      <div className="sw-ticket__foot">{props.action}</div>
+      {props.action && <div className="sw-ticket__foot">{props.action}</div>}
     </section>
   );
 }

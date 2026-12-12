@@ -18,7 +18,7 @@ type Choice = {
   Icon: (p: { size?: 16 | 18 }) => JSX.Element;
 };
 
-export function ChoiceCards({ selected, facts }: { selected: Choice["id"]; facts?: Partial<Record<Choice["id"], string>> }) {
+export function ChoiceCards({ selected, facts }: { selected?: Choice["id"]; facts?: Partial<Record<Choice["id"], string>> }) {
   const choices: Choice[] = [
     { id: "earn", title: "Earn", meta: "Get paid on ADA you hold", fact: "ADA keeps staking", art: "earn", Icon: HandCoins },
     { id: "protect", title: "Protect", meta: "Cap your downside", fact: "Known max loss", art: "protect", Icon: Umbrella },

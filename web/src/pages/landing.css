@@ -1,0 +1,84 @@
+/* Landing (components.md §15, §18, §19). The landing is alive, the app stays calm.
+   Every animation here stops under prefers-reduced-motion (tokens.css). */
+
+.sw-land { min-height: 100vh; }
+
+/* ---------- top bar: the shell without the rail ---------- */
+.sw-landbar {
+  max-width: var(--sw-max); margin: 0 auto; height: var(--sw-topbar-h); padding: 0 var(--sw-8);
+  display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 2;
+}
+.sw-landbar__logo { display: inline-flex; align-items: center; gap: var(--sw-3); color: var(--sw-ink); text-decoration: none; }
+.sw-landbar__logo img { width: 28px; height: 28px; }
+.sw-landbar__word { font: var(--sw-w-heavy) 20px/1 var(--sw-font); letter-spacing: -0.02em; }
+.sw-landbar__right { display: flex; align-items: center; gap: var(--sw-3); }
+
+/* ---------- hero ---------- */
+.sw-hero { position: relative; overflow: hidden; margin-top: calc(-1 * var(--sw-topbar-h)); padding-top: var(--sw-topbar-h); }
+.sw-hero__in {
+  position: relative; z-index: 1; max-width: var(--sw-max); margin: 0 auto; box-sizing: content-box;
+  padding: var(--sw-24, 96px) var(--sw-8) var(--sw-16);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--sw-ticket-w); gap: var(--sw-12); align-items: center;
+}
+.sw-hero h1 { margin: var(--sw-5) 0 0; font: var(--sw-w-heavy) var(--sw-t-hero)/1.04 var(--sw-font); letter-spacing: -0.03em; max-width: 12ch; color: var(--sw-ink); }
+.sw-hero__sub { margin: var(--sw-5) 0 0; font: var(--sw-w-reg) 18px/1.5 var(--sw-font); color: var(--sw-ink-2); max-width: 44ch; }
+.sw-hero__cta { display: flex; gap: var(--sw-3); margin-top: var(--sw-8); flex-wrap: wrap; }
+
+/* background layers */
+.sw-hero__bg {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, #000 35%, transparent 85%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, #000 35%, transparent 85%);
+}
+/* 1. drifting grid: moves exactly one cell, so the loop is seamless */
+.sw-hero__grid {
+  position: absolute; inset: -48px;
+  background-image: linear-gradient(var(--sw-line) 1px, transparent 1px), linear-gradient(90deg, var(--sw-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: sw-drift 40s linear infinite;
+}
+@keyframes sw-drift { to { transform: translate(48px, 48px); } }
+/* 2. self-drawing payoff curves */
+.sw-hero__curves { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sw-hero__curve { fill: none; stroke: var(--sw-ink); stroke-opacity: .1; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; animation: sw-draw-in 3s var(--sw-ease) both; }
+.sw-hero__curve:nth-of-type(2) { animation-delay: 400ms; }
+.sw-hero__curve:nth-of-type(3) { animation-delay: 800ms; }
+/* Drawn by default: with motion reduced there is no animation and the lines are simply there. */
+@keyframes sw-draw-in { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+.sw-hero__dot { fill: var(--sw-promise); }
+/* 3. floating stickers */
+.sw-hero__stickers { position: absolute; inset: 0; z-index: 0; pointer-events: none; max-width: calc(var(--sw-max) + 2 * var(--sw-8)); margin: 0 auto; }
+.sw-sticker { position: absolute; animation: sw-bob 6s ease-in-out infinite; }
+/* In the free space: under the buttons, above the gap, and between the text and the ticket. */
+.sw-sticker--earn { left: 8%; bottom: 7%; width: 120px; height: 90px; }
+.sw-sticker--protect { left: 46%; top: 14%; width: 96px; height: 72px; animation-duration: 7s; animation-delay: -2s; }
+.sw-sticker--market { left: 46%; bottom: 14%; width: 112px; height: 84px; animation-duration: 8s; animation-delay: -4s; }
+@keyframes sw-bob { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(6px); } }
+
+/* ---------- ticker tape ---------- */
+.sw-ticker { height: 48px; background: var(--sw-rail); color: var(--sw-rail-ink); overflow: hidden; display: flex; align-items: center; }
+.sw-ticker__track { display: flex; width: max-content; animation: sw-tick 40s linear infinite; }
+.sw-ticker:hover .sw-ticker__track { animation-play-state: paused; }
+.sw-ticker__item { display: inline-flex; align-items: center; gap: var(--sw-4); padding-right: var(--sw-4); font: var(--sw-w-bold) 13px/1 var(--sw-font); white-space: nowrap; }
+.sw-ticker__dot { width: 6px; height: 6px; border-radius: var(--sw-r-pill); background: var(--sw-promise); flex: none; }
+.sw-ticker__static { width: 100%; text-align: center; font: var(--sw-w-bold) 13px/1 var(--sw-font); color: var(--sw-rail-ink); }
+@keyframes sw-tick { to { transform: translateX(-50%); } }
+
+/* ---------- sections ---------- */
+.sw-land__section { max-width: var(--sw-max); margin: 0 auto; box-sizing: content-box; padding: var(--sw-12) var(--sw-8) 0; }
+.sw-land__section h2 { margin: 0 0 var(--sw-6); font: var(--sw-w-bold) var(--sw-t-h1)/1.2 var(--sw-font); letter-spacing: -0.01em; color: var(--sw-ink); }
+.sw-land__foot { max-width: var(--sw-max); margin: 0 auto; box-sizing: content-box; padding: var(--sw-16) var(--sw-8) var(--sw-12); font: var(--sw-w-reg) var(--sw-t-small)/1.5 var(--sw-font); color: var(--sw-ink-3); }
+
+/* reveal on scroll: fade up 12px, once */
+.sw-reveal { opacity: 0; transform: translateY(12px); transition: opacity var(--sw-mid) var(--sw-ease), transform var(--sw-mid) var(--sw-ease); }
+.sw-reveal.is-in { opacity: 1; transform: none; }
+
+@media (max-width: 959px) {
+  .sw-landbar { padding: 0 var(--sw-4); }
+  .sw-landbar .sw-seg { display: none; }
+  .sw-hero__in { grid-template-columns: minmax(0, 1fr); padding: var(--sw-12) var(--sw-4) var(--sw-10); gap: var(--sw-10); }
+  .sw-hero h1 { font-size: 44px; }
+  .sw-sticker { display: none; }
+  .sw-land__section { padding: var(--sw-10) var(--sw-4) 0; }
+  .sw-land__foot { padding: var(--sw-12) var(--sw-4) var(--sw-10); }
+}
