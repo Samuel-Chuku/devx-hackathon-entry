@@ -1,6 +1,9 @@
 import type { BuiltTx, UTxO } from "@meshsdk/core";
 
-import type { ListingUtxo, PositionUtxo, SwornContract } from "./contract.js";
+import { outputOf } from "@meshsdk/core";
+
+import { type ListingUtxo, type PositionUtxo, publishScripts, type SwornContract } from "./contract.js";
+import { runDemo } from "./demo.js";
 import {
   createSwornFromEnv,
   createWalletFromEnv,
@@ -13,7 +16,9 @@ import {
   topupOnDevnet,
   waitForTx,
   waitUntil,
+  walletFromEnvVar,
 } from "./node.js";
+import { launchTreasury, Treasury } from "./treasury.js";
 import { launchSettings, type SwornParams } from "./settings.js";
 import {
   ADA,
@@ -24,6 +29,7 @@ import {
   type OptionKind,
   type Series,
   seriesId,
+  paymentKeyHashOf,
   strikePay,
   type Unit,
 } from "./sworn.js";
@@ -46,6 +52,11 @@ import { mintTestDollars, TUSD_NAME, tusdUnit } from "./testToken.js";
 //   cancel <listingUtxo>
 //   positions [--mine] | listings | holdings
 //   pause | unpause                              propose + apply Settings.paused
+//   publish-scripts                              publish both validators as reference scripts
+//   treasury-init                                launch the 2-of-3 treasury smart wallet
+//   treasury | treasury-sweep <ada> [tusd]       treasury balance | deposit fees into it
+//   treasury-pay <toAddress> <tusd>              pay out, signed by members 1 and 2 of 3
+//   demo                                         scripted demo; tx hashes to demo.<network>.json
 //
 // <strike> is tUSD per ADA (e.g. 0.45). <expiry> is ISO 8601 or +30m / +2h / +7d.
 
@@ -317,6 +328,88 @@ async function setPaused(paused: boolean): Promise<void> {
   await send({ provider, address }, `Applied paused=${paused}.`, await settings.apply());
 }
 
+async function publish(): Promise<void> {
+  const ctx = await connect();
+  if (ctx.deployment.refScripts) throw new Error("Reference scripts already published.");
+  const built = await publishScripts({
+    provider: ctx.provider,
+    network: ctx.network,
+    wallet: ctx.wallet,
+    settings: ctx.contract.settings,
+  });
+  const tx = await send(ctx, "Published sworn_option and sworn_listing as reference scripts.", built);
+  const at = (label: string) => ({ txHash: tx, outputIndex: outputOf(built, label).outputIndex });
+  const file = deploymentFile(ctx.env);
+  saveDeployment({ ...ctx.deployment, refScripts: { option: at("option"), listing: at("listing") } }, file);
+  console.log(`Saved ${file}.`);
+}
+
+async function treasuryInit(): Promise<void> {
+  const ctx = await connect();
+  if (ctx.deployment.treasury) throw new Error("Treasury already launched.");
+  const members = [ctx.address];
+  for (const name of ["TREASURY_MEMBER_2_MNEMONIC", "TREASURY_MEMBER_3_MNEMONIC"]) {
+    members.push(await (await walletFromEnvVar(ctx.provider, ctx.env, name)).getChangeAddress());
+  }
+  const { deployment, txs } = await launchTreasury({
+    provider: ctx.provider,
+    network: ctx.network,
+    wallet: ctx.wallet,
+    members: members.map(paymentKeyHashOf),
+    threshold: 2,
+    submit: (built) => send(ctx, "Treasury transaction submitted.", built),
+  });
+  const file = deploymentFile(ctx.env);
+  saveDeployment({ ...ctx.deployment, treasury: deployment }, file);
+  console.log(`Treasury launched (2 of 3), txs ${txs.join(", ")}. Saved ${file}.`);
+}
+
+async function treasuryCtx() {
+  const ctx = await connect();
+  if (!ctx.deployment.treasury) throw new Error("No treasury yet. Run treasury-init.");
+  const treasury = new Treasury({
+    provider: ctx.provider,
+    network: ctx.network,
+    wallet: ctx.wallet,
+    deployment: ctx.deployment.treasury,
+  });
+  return { ...ctx, treasury };
+}
+
+async function treasuryShow(): Promise<void> {
+  const { treasury, deployment } = await treasuryCtx();
+  console.log(`Treasury: ${treasury.scripts.walletAddress} (${deployment.treasury!.threshold} of ${deployment.treasury!.members.length})`);
+  for (const [unit, n] of Object.entries(await treasury.balance())) {
+    console.log(`  ${unit === "lovelace" ? "ADA" : unit === deployment.quote ? TUSD_NAME : unit}: ${show(n)}`);
+  }
+}
+
+async function treasurySweep(ada: string, tusd?: string): Promise<void> {
+  const ctx = await treasuryCtx();
+  const assets = [{ unit: "lovelace", quantity: units6(ada).toString() }];
+  if (tusd) assets.push({ unit: ctx.deployment.quote, quantity: units6(tusd).toString() });
+  await send(ctx, `Swept ${ada} ADA${tusd ? ` + ${tusd} ${TUSD_NAME}` : ""} into the treasury.`, await ctx.treasury.sweep(assets));
+}
+
+async function treasuryPay(to: string, tusd: string): Promise<void> {
+  const ctx = await treasuryCtx();
+  const member2 = await walletFromEnvVar(ctx.provider, ctx.env, "TREASURY_MEMBER_2_MNEMONIC");
+  const [m1, m2] = ctx.deployment.treasury!.members;
+  const built = await ctx.treasury.pay(to, [{ unit: ctx.deployment.quote, quantity: units6(tusd).toString() }], [m1!, m2!]);
+  await built.sign({ signers: [ctx.wallet, member2] });
+  await built.submit();
+  await waitForTx(ctx.provider, built.txHash);
+  console.log(`Paid ${tusd} ${TUSD_NAME} to ${to}, signed by 2 of 3.\n  tx: ${built.txHash}`);
+}
+
+async function demo(): Promise<void> {
+  const env = requireEnv();
+  const deployment = loadDeployment(deploymentFile(env));
+  if (deployment === null) throw new Error("No deployment. Run deploy first.");
+  const net = env.provider.kind === "yaci" ? "devnet" : env.network;
+  await runDemo(env, deployment, `demo.${net}.json`);
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   const need = (n: number, usage: string) => {
@@ -371,6 +464,20 @@ async function main(): Promise<void> {
       return listings();
     case "holdings":
       return holdings();
+    case "publish-scripts":
+      return publish();
+    case "treasury-init":
+      return treasuryInit();
+    case "treasury":
+      return treasuryShow();
+    case "treasury-sweep":
+      need(1, "treasury-sweep <ada> [tusd]");
+      return treasurySweep(args[0]!, args[1]);
+    case "treasury-pay":
+      need(2, "treasury-pay <toAddress> <tusd>");
+      return treasuryPay(args[0]!, args[1]!);
+    case "demo":
+      return demo();
     case "pause":
       return setPaused(true);
     case "unpause":
@@ -378,7 +485,8 @@ async function main(): Promise<void> {
     default:
       throw new Error(
         `Unknown command "${command}". Use: status | deploy | mint-tusd | write | earn | list | ` +
-          "fill | exercise | close | reclaim | cancel | positions | listings | holdings | pause | unpause",
+          "fill | exercise | close | reclaim | cancel | positions | listings | holdings | pause | unpause | " +
+          "publish-scripts | treasury-init | treasury | treasury-sweep | treasury-pay | demo",
       );
   }
 }

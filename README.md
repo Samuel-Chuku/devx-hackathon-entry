@@ -72,6 +72,65 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+## Preprod deployment
+
+Deployed 2026-12-12 to Cardano **preprod** (`off-chain/deployment.preprod.json` holds the same data). Explorer: [preprod.cardanoscan.io](https://preprod.cardanoscan.io).
+
+| What | Value |
+|---|---|
+| `sworn_option` script hash = option token policy id | `15076f5777a5115e96e92a7db0f220066a330a8136afb3e1d9669a3b` |
+| Position addresses | (`sworn_option`, each writer's own stake key): payment credential `script1z5rk74mh55g4a9hf9f7mpu3qqe4rxz5px6hm8cwev6drk3npatu` |
+| `sworn_listing` script hash | `96183b1c782b6cb5cd7e29a0b90657ca1267cd55c50db0bed14bfbde` |
+| Listing address (the whole market) | `addr_test1wztpswcu0q4kedwd0c56pwgx2l9pye7d2hzsmv97699lhhssylf30` |
+| Settings NFT policy id | `dc7424dcf3e56ef096520b984588eac9b7a936e95592a1e7da2352a9` |
+| Settings address | `addr_test1wrw8gfxu70jkauyk2g9es3vgatym02fka92e9g08mg3492gm03jny` |
+| Settings value | `{ paused: false, fee_bps: 1000 (10%), fee_address: deployer, quote_assets: [tUSD] }` |
+| tUSD policy id (`tusd_faucet`) | `0db30015a6ae2e0e98e7e972d820ae1332ac83a431f4299307489599` (token name `tUSD`) |
+| Reference script `sworn_option` | `9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8#0` |
+| Reference script `sworn_listing` | `9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8#1` |
+| Reference scripts address (spendable by no one) | `addr_test1wpfdc02rkmfyvh5kzzwwwk4kr2l9a8qa3g7feehl3ga022qez7f2d` |
+| Treasury (2-of-3 smart wallet) | `addr_test1wzqnd2d924fksaknp9gthvask7wg0d4qryvufqj2qnhkeuqnqw3wq` |
+| Treasury NFT | `8136a9a555536876d30950bbb3b0b79c87b6a01919c4824a04ef6cf0` + `treasury` |
+| Treasury M-of-N config (Settings) | `addr_test1wryumzy9ma3hjkr9h30j9ch7k9mfsjwndr53tzynzclmpgsdf2d5w` |
+| Fee address / deployer | `addr_test1qreuatuv24uarzs25lcj5zqg8ts576ql8jthag6jhfh3rf74lculhss5hxz07a77ja4gvh5n550zkgtpmtvl0ktdtnlsr9kv8k` |
+
+Deploy transactions:
+
+| Step | Transaction |
+|---|---|
+| Launch Settings | [`93da99f5…`](https://preprod.cardanoscan.io/transaction/93da99f54d3c98712718fa7afbb5f8b5984ab6c1db448f622b446993db28a257) |
+| Publish reference scripts | [`9f9f7e39…`](https://preprod.cardanoscan.io/transaction/9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8) |
+| Treasury M-of-N config | [`1e22cae2…`](https://preprod.cardanoscan.io/transaction/1e22cae24a890cb6590d87429453aeb5767599060e39e9916c91e0daef18a89d) |
+| Treasury wallet | [`d1d76467…`](https://preprod.cardanoscan.io/transaction/d1d76467a038a612bb9eda0a0aa3b0056a0ddeccfb61070828c318712f8ceb8f) |
+
+To redeploy on a fresh network: `just -f off-chain/Justfile deploy`, then `publish-scripts`, then `treasury-init`.
+
+### Scripted demo on preprod
+
+`just -f off-chain/Justfile demo` runs the whole lifecycle on real wallets and records every transaction in `off-chain/demo.preprod.json`.
+
+Run 2026-12-12 06:40 UTC: 17 transactions. A writer earns premium on a call (priced in ADA) and a put (priced in tUSD), a buyer fills and exercises, the writer cancels and closes, then reclaims both positions in one transaction after expiry. The fees are swept into the treasury, and 1 tUSD is paid out with 2 of 3 member signatures.
+
+| # | Step | Transaction |
+|---|---|---|
+| 1 | fund writer (150 ADA) | [`f8d43aac…`](https://preprod.cardanoscan.io/transaction/f8d43aac2f912ddb4fc7ddabe6000a31051d5499c42bf10b864e36742208db59) |
+| 2 | fund buyer (150 ADA) | [`6411da27…`](https://preprod.cardanoscan.io/transaction/6411da2751336e7bfa641b300cad015067fb518d2c16cabc09cd5fb3f4457248) |
+| 3 | writer: get 1,000 test dollars | [`3b9be61d…`](https://preprod.cardanoscan.io/transaction/3b9be61d874837e9e67f04fb34c8f7a2a3227b0ebc3d93b9b94f2bc94a589f6a) |
+| 4 | buyer: get 1,000 test dollars | [`72e70c2a…`](https://preprod.cardanoscan.io/transaction/72e70c2a9630cb4acf0b5e7512fa077d5505c185c521e139495b2a830e743fa9) |
+| 5 | call: earn (write 3, list at 10 ADA each) | [`0a957d45…`](https://preprod.cardanoscan.io/transaction/0a957d45a72060d4b1cf4282b11cc25f19151d643257199fe7d315eaf9c1640f) |
+| 6 | call: fill 2 (10% fee to the fee address) | [`d6f34095…`](https://preprod.cardanoscan.io/transaction/d6f340958b596b4ab6f2f226fd2bf697ed7ec47dab6a5e923adbcfb7c737ca27) |
+| 7 | call: exercise 1 | [`de720e87…`](https://preprod.cardanoscan.io/transaction/de720e87f66001cfdb7c59a10cc648992ce4c0b3a0105039ece8d02f8e293026) |
+| 8 | call: cancel the rest of the listing | [`7295bc17…`](https://preprod.cardanoscan.io/transaction/7295bc17bacdb81e990eaed578ca509faa15d706c7ee8ed40d3f1ca324c6e4da) |
+| 9 | call: close 1 | [`61ab3374…`](https://preprod.cardanoscan.io/transaction/61ab3374f790725bb068742fcc74afaf6e28e39a41cd1acf45d3233e449242e8) |
+| 10 | put: earn (write 3, list at 5 tUSD each) | [`69504d66…`](https://preprod.cardanoscan.io/transaction/69504d66b23339ca57b6cace39819d6ad6e5b65152be76af5d85112934750df6) |
+| 11 | put: fill 2 (10% fee to the fee address) | [`3b21fce4…`](https://preprod.cardanoscan.io/transaction/3b21fce49d12132a7ac658ea5e7ddc3da97f6f8569d19b3cbc3ccc81f2c7c1d3) |
+| 12 | put: exercise 1 | [`7a3b2dc5…`](https://preprod.cardanoscan.io/transaction/7a3b2dc5cfc3bb08d1f6f8539e55cbed0047414d30b17d0aeee2c1c943097b77) |
+| 13 | put: cancel the rest of the listing | [`8bd1a035…`](https://preprod.cardanoscan.io/transaction/8bd1a0354eaabfb9a4c423516c2016e3ba44c6c5bb375e8ce96706605c9135ed) |
+| 14 | put: close 1 | [`99f914c7…`](https://preprod.cardanoscan.io/transaction/99f914c7bbb7936e5469d5b187c5d0b663e2089d0a8fc9d9aba1f764dd2b547b) |
+| 15 | reclaim both positions after expiry (one tx) | [`b469a2b5…`](https://preprod.cardanoscan.io/transaction/b469a2b58aa1f0c2b70267b5c93c6cfe460806d613e9dc48cd766109275c9f24) |
+| 16 | treasury: sweep the fees in (2 ADA + 1 tUSD) | [`f33e03f3…`](https://preprod.cardanoscan.io/transaction/f33e03f3b9f0c772675abed11e68b93f5189591d3fe4648ba94f69c2e0f2f0c1) |
+| 17 | treasury: pay 1 tUSD out, signed by 2 of 3 members | [`ed1c748a…`](https://preprod.cardanoscan.io/transaction/ed1c748a668bd66c80dbfa02c2dab8573d895f2d4f3177a8a92023d92310f2f6) |
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:

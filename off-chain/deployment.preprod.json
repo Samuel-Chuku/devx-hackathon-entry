@@ -1,0 +1,38 @@
+{
+  "settings": {
+    "seedUtxo": {
+      "txHash": "721d77343d2a87ecbf3f6a3af49195ad6efe97b6929da2ae9b2b4dbd0859fb1a",
+      "outputIndex": 0
+    },
+    "authKeyHash": "f3ceaf8c5579d18a0aa7f12a08083ae14f681f3c977ea352ba6f11a7",
+    "applyDelay": 0
+  },
+  "quote": "0db30015a6ae2e0e98e7e972d820ae1332ac83a431f429930748959974555344",
+  "refScripts": {
+    "option": {
+      "txHash": "9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8",
+      "outputIndex": 0
+    },
+    "listing": {
+      "txHash": "9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8",
+      "outputIndex": 1
+    }
+  },
+  "treasury": {
+    "configSeed": {
+      "txHash": "9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8",
+      "outputIndex": 2
+    },
+    "admin": "f3ceaf8c5579d18a0aa7f12a08083ae14f681f3c977ea352ba6f11a7",
+    "walletSeed": {
+      "txHash": "1e22cae24a890cb6590d87429453aeb5767599060e39e9916c91e0daef18a89d",
+      "outputIndex": 1
+    },
+    "members": [
+      "f3ceaf8c5579d18a0aa7f12a08083ae14f681f3c977ea352ba6f11a7",
+      "ac6f2b63652e489b5a648f9a0039968e16c2921939af35fdfcfa188d",
+      "c7678107dc906607880b68ce4ddc2ea5564d76cab8079cadc1fe8e26"
+    ],
+    "threshold": 2
+  }
+}

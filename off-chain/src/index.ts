@@ -9,3 +9,4 @@ export * from "./contract.js";
 export * from "./settings.js";
 export * from "./sworn.js";
 export * from "./testToken.js";
+export * from "./treasury.js";

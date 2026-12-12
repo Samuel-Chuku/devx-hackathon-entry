@@ -3,11 +3,13 @@ import {
   guard,
   minCoin,
   mint,
+  type NativeScript,
   networkConfig,
   type NetworkInput,
   output,
   type PartEntry,
   referenceInput,
+  serializeNativeScript,
   spend,
   TxBuilder,
   type TxWallet,
@@ -79,6 +81,17 @@ export type SwornContractInput = {
   wallet: TxWallet;
   /** The Settings instance the validators are parameterised by. */
   settings: SettingsRef;
+  /**
+   * Published reference scripts (design §15 step 3). With them, transactions
+   * point at the scripts instead of carrying them (~7 KB less, lower fees).
+   */
+  refScripts?: RefScripts;
+};
+
+/** Where the validators are published as reference scripts. */
+export type RefScripts = {
+  option?: { txHash: string; outputIndex: number };
+  listing?: { txHash: string; outputIndex: number };
 };
 
 function quantity(utxo: UTxO, unit: Unit): bigint {
@@ -97,8 +110,10 @@ export class SwornContract {
   readonly provider: SwornProvider;
   private readonly wallet: TxWallet;
   private readonly builder: TxBuilder;
+  private readonly refs: RefScripts;
 
   constructor(input: SwornContractInput) {
+    this.refs = input.refScripts ?? {};
     this.provider = input.provider;
     this.wallet = input.wallet;
     this.settings = input.settings;
@@ -129,10 +144,16 @@ export class SwornContract {
   }
 
   private get optionScript() {
+    if (this.refs.option) {
+      return { reference: this.refs.option, scriptHash: this.scripts.optionHash, version: LANGUAGE_VERSION };
+    }
     return { code: this.scripts.optionCode, version: LANGUAGE_VERSION };
   }
 
   private get listingScript() {
+    if (this.refs.listing) {
+      return { reference: this.refs.listing, scriptHash: this.scripts.listingHash, version: LANGUAGE_VERSION };
+    }
     return { code: this.scripts.listingCode, version: LANGUAGE_VERSION };
   }
 
@@ -285,6 +306,7 @@ export class SwornContract {
       parts: [
         mint.plutus({
           script: this.optionScript,
+          policyId: this.policyId,
           redeemer: { data: Redeemer.write() },
           assets: { [seriesId(series)]: units },
         }),
@@ -460,6 +482,7 @@ export class SwornContract {
       }),
       mint.plutus({
         script: this.optionScript,
+        policyId: this.policyId,
         redeemer: { data: exercise ? Redeemer.burnOnExercise() : Redeemer.burnOnClose() },
         assets: { [seriesId(target.position.series)]: -units },
       }),
@@ -573,4 +596,48 @@ export class SwornContract {
       { payer: this.wallet },
     );
   }
+}
+
+/**
+ * A native script nobody can satisfy (`any` of nothing): its address is
+ * spendable by no one, so reference scripts parked there stay forever and no
+ * wallet's coin selection can ever spend them.
+ */
+export const LOCKED_FOREVER: NativeScript = { type: "any", scripts: [] };
+
+export function lockedForeverAddress(networkId: number): string {
+  return serializeNativeScript(LOCKED_FOREVER, undefined, networkId).address;
+}
+
+/**
+ * Publish sworn_option and sworn_listing as reference scripts, each in its own
+ * output at the locked-forever address. Outputs 0 and 1 of the transaction are
+ * the option and listing scripts. Returns the built, UNSIGNED transaction.
+ */
+export async function publishScripts(input: {
+  provider: SwornProvider;
+  network: NetworkInput;
+  wallet: TxWallet;
+  settings: SettingsRef;
+}): Promise<BuiltTx> {
+  const scripts = swornScripts(input.settings);
+  const address = lockedForeverAddress(networkConfig(input.network).networkId === 1 ? 1 : 0);
+  const builder = new TxBuilder({ network: input.network, provider: input.provider });
+  return builder.build(
+    [
+      output({
+        address,
+        value: {},
+        scriptRef: { code: scripts.optionCode, version: LANGUAGE_VERSION },
+        label: "option",
+      }),
+      output({
+        address,
+        value: {},
+        scriptRef: { code: scripts.listingCode, version: LANGUAGE_VERSION },
+        label: "listing",
+      }),
+    ],
+    { payer: input.wallet },
+  );
 }

@@ -9,7 +9,8 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
-import { SwornContract } from "./contract.js";
+import { type RefScripts, SwornContract } from "./contract.js";
+import type { TreasuryDeployment } from "./treasury.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 import type { Unit } from "./sworn.js";
 
@@ -167,6 +168,10 @@ export type SwornDeployment = {
   settings: SettingsDeployment;
   /** The quote asset unit (tUSD) launched with the deployment. */
   quote: Unit;
+  /** Published reference scripts (`publish-scripts`). */
+  refScripts?: RefScripts;
+  /** The 2-of-3 treasury smart wallet (`treasury-init`). */
+  treasury?: TreasuryDeployment;
 };
 
 /** One file per chain: deployment.preprod.json, deployment.devnet.json, … */
@@ -230,7 +235,13 @@ export async function createSwornFromEnv(options: {
     network,
     deployment: deployment.settings,
   });
-  const contract = new SwornContract({ provider, network, wallet, settings: settings.ref });
+  const contract = new SwornContract({
+    provider,
+    network,
+    wallet,
+    settings: settings.ref,
+    refScripts: deployment.refScripts,
+  });
   return { contract, settings, wallet, provider, network };
 }
 
@@ -302,4 +313,32 @@ export async function topupOnDevnet(
     return true;
   }
   return false;
+}
+
+/**
+ * A MeshWallet from the mnemonic in env var `name` (e.g. DEMO_BUYER_MNEMONIC),
+ * sharing `provider` so UTxO caches stay coherent. Throws when it is unset.
+ */
+export async function walletFromEnvVar(
+  provider: ChainProvider,
+  env: SwornEnv,
+  name: string,
+): Promise<MeshWallet> {
+  const words = (process.env[name] ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) throw new Error(`${name} is not set (see .env.example)`);
+  const wallet = new MeshWallet({
+    networkId: env.networkId,
+    fetcher: provider,
+    submitter: provider,
+    key: { type: "mnemonic", words },
+  });
+  await wallet.init();
+  return wallet;
+}
+
+/** A transaction's explorer link (preprod/preview/mainnet), or its bare hash on a devnet. */
+export function explorerTx(env: SwornEnv, txHash: string): string {
+  if (env.provider.kind === "yaci") return txHash;
+  const host = env.network === "mainnet" ? "cardanoscan.io" : `${env.network}.cardanoscan.io`;
+  return `https://${host}/transaction/${txHash}`;
 }

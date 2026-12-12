@@ -1,0 +1,91 @@
+{
+  "network": "preprod",
+  "ranAt": "2026-12-12T06:40:18.746Z",
+  "steps": [
+    {
+      "step": "fund writer (150 ADA)",
+      "tx": "f8d43aac2f912ddb4fc7ddabe6000a31051d5499c42bf10b864e36742208db59",
+      "link": "https://preprod.cardanoscan.io/transaction/f8d43aac2f912ddb4fc7ddabe6000a31051d5499c42bf10b864e36742208db59"
+    },
+    {
+      "step": "fund buyer (150 ADA)",
+      "tx": "6411da2751336e7bfa641b300cad015067fb518d2c16cabc09cd5fb3f4457248",
+      "link": "https://preprod.cardanoscan.io/transaction/6411da2751336e7bfa641b300cad015067fb518d2c16cabc09cd5fb3f4457248"
+    },
+    {
+      "step": "writer: get 1,000 test dollars",
+      "tx": "3b9be61d874837e9e67f04fb34c8f7a2a3227b0ebc3d93b9b94f2bc94a589f6a",
+      "link": "https://preprod.cardanoscan.io/transaction/3b9be61d874837e9e67f04fb34c8f7a2a3227b0ebc3d93b9b94f2bc94a589f6a"
+    },
+    {
+      "step": "buyer: get 1,000 test dollars",
+      "tx": "72e70c2a9630cb4acf0b5e7512fa077d5505c185c521e139495b2a830e743fa9",
+      "link": "https://preprod.cardanoscan.io/transaction/72e70c2a9630cb4acf0b5e7512fa077d5505c185c521e139495b2a830e743fa9"
+    },
+    {
+      "step": "call: earn (write 3, list at 10 ADA each)",
+      "tx": "0a957d45a72060d4b1cf4282b11cc25f19151d643257199fe7d315eaf9c1640f",
+      "link": "https://preprod.cardanoscan.io/transaction/0a957d45a72060d4b1cf4282b11cc25f19151d643257199fe7d315eaf9c1640f"
+    },
+    {
+      "step": "call: fill 2 (10% fee to the fee address)",
+      "tx": "d6f340958b596b4ab6f2f226fd2bf697ed7ec47dab6a5e923adbcfb7c737ca27",
+      "link": "https://preprod.cardanoscan.io/transaction/d6f340958b596b4ab6f2f226fd2bf697ed7ec47dab6a5e923adbcfb7c737ca27"
+    },
+    {
+      "step": "call: exercise 1",
+      "tx": "de720e87f66001cfdb7c59a10cc648992ce4c0b3a0105039ece8d02f8e293026",
+      "link": "https://preprod.cardanoscan.io/transaction/de720e87f66001cfdb7c59a10cc648992ce4c0b3a0105039ece8d02f8e293026"
+    },
+    {
+      "step": "call: cancel the rest of the listing",
+      "tx": "7295bc17bacdb81e990eaed578ca509faa15d706c7ee8ed40d3f1ca324c6e4da",
+      "link": "https://preprod.cardanoscan.io/transaction/7295bc17bacdb81e990eaed578ca509faa15d706c7ee8ed40d3f1ca324c6e4da"
+    },
+    {
+      "step": "call: close 1",
+      "tx": "61ab3374f790725bb068742fcc74afaf6e28e39a41cd1acf45d3233e449242e8",
+      "link": "https://preprod.cardanoscan.io/transaction/61ab3374f790725bb068742fcc74afaf6e28e39a41cd1acf45d3233e449242e8"
+    },
+    {
+      "step": "put: earn (write 3, list at 5 tUSD each)",
+      "tx": "69504d66b23339ca57b6cace39819d6ad6e5b65152be76af5d85112934750df6",
+      "link": "https://preprod.cardanoscan.io/transaction/69504d66b23339ca57b6cace39819d6ad6e5b65152be76af5d85112934750df6"
+    },
+    {
+      "step": "put: fill 2 (10% fee to the fee address)",
+      "tx": "3b21fce49d12132a7ac658ea5e7ddc3da97f6f8569d19b3cbc3ccc81f2c7c1d3",
+      "link": "https://preprod.cardanoscan.io/transaction/3b21fce49d12132a7ac658ea5e7ddc3da97f6f8569d19b3cbc3ccc81f2c7c1d3"
+    },
+    {
+      "step": "put: exercise 1",
+      "tx": "7a3b2dc5cfc3bb08d1f6f8539e55cbed0047414d30b17d0aeee2c1c943097b77",
+      "link": "https://preprod.cardanoscan.io/transaction/7a3b2dc5cfc3bb08d1f6f8539e55cbed0047414d30b17d0aeee2c1c943097b77"
+    },
+    {
+      "step": "put: cancel the rest of the listing",
+      "tx": "8bd1a0354eaabfb9a4c423516c2016e3ba44c6c5bb375e8ce96706605c9135ed",
+      "link": "https://preprod.cardanoscan.io/transaction/8bd1a0354eaabfb9a4c423516c2016e3ba44c6c5bb375e8ce96706605c9135ed"
+    },
+    {
+      "step": "put: close 1",
+      "tx": "99f914c7bbb7936e5469d5b187c5d0b663e2089d0a8fc9d9aba1f764dd2b547b",
+      "link": "https://preprod.cardanoscan.io/transaction/99f914c7bbb7936e5469d5b187c5d0b663e2089d0a8fc9d9aba1f764dd2b547b"
+    },
+    {
+      "step": "reclaim both positions after expiry (one tx)",
+      "tx": "b469a2b58aa1f0c2b70267b5c93c6cfe460806d613e9dc48cd766109275c9f24",
+      "link": "https://preprod.cardanoscan.io/transaction/b469a2b58aa1f0c2b70267b5c93c6cfe460806d613e9dc48cd766109275c9f24"
+    },
+    {
+      "step": "treasury: sweep the fees in (2 ADA + 1 tUSD)",
+      "tx": "f33e03f3b9f0c772675abed11e68b93f5189591d3fe4648ba94f69c2e0f2f0c1",
+      "link": "https://preprod.cardanoscan.io/transaction/f33e03f3b9f0c772675abed11e68b93f5189591d3fe4648ba94f69c2e0f2f0c1"
+    },
+    {
+      "step": "treasury: pay 1 tUSD out, signed by 2 of 3 members",
+      "tx": "ed1c748a668bd66c80dbfa02c2dab8573d895f2d4f3177a8a92023d92310f2f6",
+      "link": "https://preprod.cardanoscan.io/transaction/ed1c748a668bd66c80dbfa02c2dab8573d895f2d4f3177a8a92023d92310f2f6"
+    }
+  ]
+}

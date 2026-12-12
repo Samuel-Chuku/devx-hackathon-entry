@@ -246,8 +246,8 @@ UTxO model: every transition consumes a specific UTxO, so the same action cannot
 
 1. Deploy test quote token `tUSD`, an **unbacked test stand-in for USDCx**. *Decided in step B (2026-12-12):* it is an **open test faucet**: the `tusd_faucet` minting policy (Aiken, in the blueprint, unparameterised so the policy id is the same on every network) lets **anyone** mint up to **1,000 tUSD (1,000,000,000 base units, 6 decimals) per transaction**, token name `tUSD` only; burns are unrestricted. The web app has a **"Get test dollars"** action; the README says it's an unbacked test stand-in for USDCx. Off-chain: `mintTestDollars`, `just mint-tusd`.
 2. Deploy Settings (`just deploy`, which also does step 1) with `{ paused: false, fee_bps: 1000, fee_address, quote_assets: [tUSD] }`.
-3. Publish `sworn_option` and `sworn_listing` as reference scripts; record addresses and policy IDs in the README.
-4. Create the treasury smart wallet (2-of-3) and do one fee sweep for the demo.
+3. Publish `sworn_option` and `sworn_listing` as reference scripts; record addresses and policy IDs in the README. *Done in step C (2026-12-12):* both sit at the address of a native script nobody can satisfy (`any []`), so no wallet's coin selection can ever spend them; the builders reference them from `deployment.preprod.json` (`just publish-scripts`).
+4. Create the treasury smart wallet (2-of-3) and do one fee sweep for the demo. *Done in step C:* the smart wallet's M-of-N rule lives in a second, **untyped** contracts-library Settings instance (`WalletConfig { members, threshold }` has two fields, so the typed variant cannot hold it). Members: the deployer plus two throwaway preprod keys; no depositor scripts, so anyone may deposit (the sweep). The scripted demo sweeps its fees in and pays 1 tUSD out with 2 of 3 signatures (`just treasury-init`, `just demo`).
 
 Rollback: validators are immutable. A bug means **pause** (Write/Fill stop, exits stay open), deploy fixed validators with new hashes, and point the frontend at them. Users exit old positions through Exercise/Reclaim/Close, which pause never blocks.
 

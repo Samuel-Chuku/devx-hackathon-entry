@@ -90,6 +90,29 @@ listings: _install
 holdings: _install
     npx tsx src/cli.ts holdings
 
+# Publish sworn_option and sworn_listing as reference scripts (locked forever).
+publish-scripts: _install
+    npx tsx src/cli.ts publish-scripts
+
+# Launch the 2-of-3 treasury smart wallet (members: MNEMONIC, TREASURY_MEMBER_2/3).
+treasury-init: _install
+    npx tsx src/cli.ts treasury-init
+
+# Treasury balance; sweep fees in; pay out (signed by members 1 and 2).
+treasury: _install
+    npx tsx src/cli.ts treasury
+
+treasury-sweep ada tusd="": _install
+    npx tsx src/cli.ts treasury-sweep {{ada}} {{tusd}}
+
+treasury-pay to tusd: _install
+    npx tsx src/cli.ts treasury-pay {{to}} {{tusd}}
+
+# The scripted demo: call + put lifecycle, fee sweep, 2-of-3 payout. Tx hashes
+# go to demo.<network>.json. Needs DEMO_WRITER/BUYER_MNEMONIC (funded by MNEMONIC).
+demo: _install
+    npx tsx src/cli.ts demo
+
 # Pause / unpause Write and Fill: propose then apply (deployer wallet only).
 pause: _install
     npx tsx src/cli.ts pause
