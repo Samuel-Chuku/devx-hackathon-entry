@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { mintTestDollars } from "sworn-off-chain";
 
 import { keyMissing, NETWORK, provider, QUOTE } from "./chain";
@@ -16,8 +16,23 @@ import { useWallet } from "./wallet";
 const PAGES = { Earn, Protect, Market, Portfolio } as const;
 type Page = keyof typeof PAGES;
 
+/** The page named by the URL hash (#earn, #protect, #market, #portfolio). */
+function pageFromHash(): Page {
+  const h = window.location.hash.slice(1).toLowerCase();
+  return (Object.keys(PAGES) as Page[]).find((p) => p.toLowerCase() === h) ?? "Earn";
+}
+
 export function App() {
-  const [page, setPage] = useState<Page>("Earn");
+  const [page, setPageState] = useState<Page>(pageFromHash);
+  const setPage = (p: Page) => {
+    window.location.hash = p.toLowerCase();
+    setPageState(p);
+  };
+  useEffect(() => {
+    const onHash = () => setPageState(pageFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const Current = PAGES[page];
   return (
     <main>

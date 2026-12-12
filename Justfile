@@ -47,6 +47,12 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Pitch deck ---
+# Render docs/pitch/pitch.html to docs/pitch/sworn-pitch.pdf (16:9) with
+# headless Chrome. Screenshots live in docs/pitch/img/.
+pitch:
+    google-chrome --headless=new --disable-gpu --no-pdf-header-footer --virtual-time-budget=5000 --print-to-pdf=docs/pitch/sworn-pitch.pdf "file://{{justfile_directory()}}/docs/pitch/pitch.html"
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-web
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

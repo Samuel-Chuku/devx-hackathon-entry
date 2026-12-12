@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sworn: options on Cardano that cannot default</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --ink: #14213d; --muted: #5c677d; --line: #d6dbe4; --paper: #fbfaf7;
+    --accent: #1f6f50; --accent-soft: #e3f1ea; --warn: #9a3412;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e9e7e1; }
+  body { font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  .slide {
+    width: 1280px; height: 720px; padding: 64px 80px; background: var(--paper);
+    position: relative; overflow: hidden; page-break-after: always; break-after: page;
+    margin: 0 auto 24px;
+  }
+  @media print { .slide { margin: 0; } html, body { background: var(--paper); } }
+  .kicker { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 18px; }
+  h1 { font-size: 64px; line-height: 1.05; margin: 0 0 24px; letter-spacing: -.02em; }
+  h2 { font-size: 42px; line-height: 1.12; margin: 0 0 28px; letter-spacing: -.01em; }
+  p, li { font-size: 22px; line-height: 1.45; }
+  p { margin: 0 0 16px; }
+  ul { margin: 0; padding-left: 26px; }
+  li { margin-bottom: 10px; }
+  .muted { color: var(--muted); }
+  .foot { position: absolute; left: 80px; right: 80px; bottom: 30px; display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; background: #fff; }
+  .card h3 { font-size: 26px; margin: 0 0 10px; }
+  .card .quote { font-size: 20px; color: var(--muted); font-style: italic; margin-bottom: 14px; }
+  .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 30px; }
+  .big3 .card { text-align: left; }
+  .big3 .num { font-size: 36px; font-weight: 800; color: var(--accent); margin-bottom: 12px; }
+  .tag { display: inline-block; font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 19px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 16px; text-transform: uppercase; letter-spacing: .06em; }
+  code { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, monospace; font-size: .85em; }
+  .shot { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(20,33,61,.12); width: 100%; display: block; }
+  .shotcap { font-size: 16px; color: var(--muted); margin-top: 10px; }
+  svg text { font-family: inherit; }
+  .seal { position: absolute; right: 80px; top: 70px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide">
+  <p class="kicker">Cardano DevX Hackathon · Hirving Labs</p>
+  <h1>Sworn</h1>
+  <p style="font-size:34px; line-height:1.25; max-width:880px; margin-bottom:34px;">Options on Cardano that <strong>cannot default</strong>, need <strong>no oracle</strong> and <strong>never liquidate</strong>.</p>
+  <p><span class="tag">Sworn Earn</span> Get paid today to promise you'll sell your ADA higher, and keep staking.</p>
+  <p><span class="tag">Sworn Protect</span> Insure your ADA below a price until a date, for a fee you know upfront.</p>
+  <svg class="seal" width="190" height="190" viewBox="0 0 190 190" aria-hidden="true">
+    <circle cx="95" cy="95" r="88" fill="none" stroke="#1f6f50" stroke-width="3"/>
+    <circle cx="95" cy="95" r="72" fill="#e3f1ea"/>
+    <path d="M62 98 l22 22 l46 -50" fill="none" stroke="#1f6f50" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="foot"><span>Samuel Chuku · Hirving Labs</span><span>Live on Cardano preprod</span></div>
+</section>
+
+<!-- 2. Problem -->
+<section class="slide">
+  <p class="kicker">The problem</p>
+  <h2>ADA holders want yield and protection.<br>On-chain options today ask them to trust too much.</h2>
+  <div class="cols" style="margin-top:20px">
+    <div>
+      <ul>
+        <li><strong>Oracles</strong>: one bad price feed can settle every contract wrongly.</li>
+        <li><strong>Margin and liquidations</strong>: under-collateralised writers get liquidated in exactly the crash buyers wanted protection from.</li>
+        <li><strong>Keepers and bots</strong>: the protocol only works if someone else stays online.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><strong>Lost staking</strong>: locking ADA in DeFi usually means giving up rewards and your governance vote.</li>
+        <li><strong>Counterparty risk</strong>: a buyer's payout is only as good as the writer's next deposit.</li>
+      </ul>
+      <p class="muted" style="margin-top:22px">The people who most need a hedge are the ones these failure modes hit hardest.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Sworn</span><span>2</span></div>
+</section>
+
+<!-- 3. Idea -->
+<section class="slide">
+  <p class="kicker">The idea</p>
+  <h2>Lock the whole promise up front.</h2>
+  <p style="max-width:1000px">A writer locks the full collateral when the option is created: the ADA for a call, the dollars for a put. The buyer's payout is already sitting on-chain, so there is nothing left to fail.</p>
+  <div class="big3">
+    <div class="card"><div class="num">No default</div><p>Every option token is backed 1:1 by collateral locked in a script. Supply can never exceed it.</p></div>
+    <div class="card"><div class="num">No oracle</div><p>Exercise reads no price. The holder decides whether it's worth it, before expiry.</p></div>
+    <div class="card"><div class="num">No liquidation</div><p>Nothing is under-collateralised, so nothing is ever sold off. No keepers needed.</p></div>
+  </div>
+  <div class="foot"><span>Sworn</span><span>3</span></div>
+</section>
+
+<!-- 4. Products -->
+<section class="slide">
+  <p class="kicker">Two products, one engine</p>
+  <h2>Earn and Protect</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Sworn Earn: covered calls</h3>
+      <div class="quote">"Get paid today to promise you'll sell your ADA at a higher price, and keep staking."</div>
+      <ul>
+        <li>Lock 10 ADA per option, promise to sell it at the strike until the expiry.</li>
+        <li>Write and list in <strong>one transaction</strong>; buyers pay the premium.</li>
+        <li>Your ADA stays delegated to <strong>your own stake key</strong>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Sworn Protect: puts</h3>
+      <div class="quote">"Insure your ADA below a price until a date, for a fee you know upfront."</div>
+      <ul>
+        <li>Buy the right to sell ADA at the strike, whatever the market does.</li>
+        <li>The dollars are already locked by the writer: the payout cannot fail.</li>
+        <li>Dollar holders earn a premium for providing it.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Sworn</span><span>4</span></div>
+</section>
+
+<!-- 5. Lifecycle -->
+<section class="slide">
+  <p class="kicker">How it works</p>
+  <h2>One option, start to finish</h2>
+  <svg width="1120" height="420" viewBox="0 0 1120 420">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker>
+      <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f6f50"/></marker>
+    </defs>
+    <!-- actors -->
+    <rect x="0" y="150" width="170" height="90" rx="14" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="85" y="190" text-anchor="middle" font-size="24" font-weight="700">Writer</text>
+    <text x="85" y="218" text-anchor="middle" font-size="16" fill="#5c677d">locks collateral</text>
+    <rect x="950" y="150" width="170" height="90" rx="14" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="1035" y="190" text-anchor="middle" font-size="24" font-weight="700">Buyer</text>
+    <text x="1035" y="218" text-anchor="middle" font-size="16" fill="#5c677d">holds the right</text>
+    <!-- position -->
+    <rect x="400" y="20" width="320" height="120" rx="16" fill="#e3f1ea" stroke="#1f6f50" stroke-width="2"/>
+    <text x="560" y="62" text-anchor="middle" font-size="24" font-weight="700" fill="#1f6f50">Position</text>
+    <text x="560" y="92" text-anchor="middle" font-size="17">exactly n options' collateral</text>
+    <text x="560" y="118" text-anchor="middle" font-size="17">at the writer's own stake key</text>
+    <!-- listing -->
+    <rect x="400" y="260" width="320" height="110" rx="16" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="560" y="302" text-anchor="middle" font-size="24" font-weight="700">Listing</text>
+    <text x="560" y="332" text-anchor="middle" font-size="17">n option tokens at a fixed price</text>
+    <!-- arrows -->
+    <path d="M170 170 C 260 120, 300 90, 398 80" fill="none" stroke="#1f6f50" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="0" y="118" font-size="17" fill="#1f6f50" font-weight="700">1 Write: lock, mint n</text>
+    <path d="M170 220 C 260 270, 300 300, 398 312" fill="none" stroke="#14213d" stroke-width="3" marker-end="url(#arr)"/>
+    <text x="210" y="320" font-size="17" font-weight="700">same tx: list</text>
+    <path d="M948 300 L 722 315" fill="none" stroke="#14213d" stroke-width="3" marker-end="url(#arr)"/>
+    <text x="770" y="290" font-size="17" font-weight="700">2 Fill: pay premium</text>
+    <text x="770" y="358" font-size="15" fill="#5c677d">10% fee, from the seller's side</text>
+    <path d="M948 175 L 722 95" fill="none" stroke="#1f6f50" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="760" y="40" font-size="17" fill="#1f6f50" font-weight="700">3 Exercise: burn k, pay strike,</text>
+    <text x="760" y="62" font-size="17" fill="#1f6f50" font-weight="700">take k × collateral</text>
+    <!-- bottom notes -->
+    <text x="0" y="410" font-size="18" fill="#5c677d">Writer, any time: Close (burn own options, release collateral) · After expiry: Reclaim what is left · Seller: Cancel a listing</text>
+  </svg>
+  <div class="foot"><span>Sworn</span><span>5</span></div>
+</section>
+
+<!-- 6. Why no default -->
+<section class="slide">
+  <p class="kicker">Why it cannot default</p>
+  <h2>The rule is in the minting policy, not in a promise.</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><strong>Mint</strong> n options only next to a new Position holding exactly n options' worth of collateral.</li>
+        <li><strong>Burn</strong> only as that collateral is released: exercise, close.</li>
+        <li><strong>Option name = hash of its terms</strong>, so equal terms are one fungible token that trades freely.</li>
+        <li><strong>Every payment is tagged</strong> with the UTxO it settles (no double satisfaction).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Exits never pause</h3>
+      <p>An admin can pause <em>new</em> writes and sales through IOG's contracts-library Settings. Exercise, close, reclaim and cancel never read Settings: <strong>nobody's funds can be frozen</strong>.</p>
+      <p class="muted" style="margin:0">Mutation-checked: every rule has a test that turns red when the rule is deleted.</p>
+    </div>
+  </div>
+  <svg width="1120" height="110" viewBox="0 0 1120 110" style="margin-top:18px">
+    <text x="0" y="30" font-size="20" font-weight="700">Invariant</text>
+    <rect x="0" y="45" width="760" height="40" rx="8" fill="#e3f1ea" stroke="#1f6f50"/>
+    <text x="576" y="72" font-size="17" fill="#1f6f50" font-weight="700">collateral locked</text>
+    <rect x="0" y="45" width="560" height="40" rx="8" fill="#14213d" opacity=".88"/>
+    <text x="16" y="72" font-size="19" fill="#fff" font-weight="700">option tokens in circulation ≤ what is locked</text>
+  </svg>
+  <div class="foot"><span>Sworn</span><span>6</span></div>
+</section>
+
+<!-- 7. Cardano native -->
+<section class="slide">
+  <p class="kicker">Built for Cardano</p>
+  <h2>Your collateral keeps staking. Your vote stays yours.</h2>
+  <svg width="1120" height="190" viewBox="0 0 1120 190">
+    <text x="0" y="26" font-size="19" fill="#5c677d">A Position's address</text>
+    <rect x="0" y="40" width="1120" height="110" rx="16" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <rect x="16" y="56" width="520" height="78" rx="12" fill="#14213d"/>
+    <text x="276" y="90" text-anchor="middle" font-size="22" fill="#fff" font-weight="700">payment part: the sworn_option script</text>
+    <text x="276" y="118" text-anchor="middle" font-size="17" fill="#cbd5e1">guards the collateral</text>
+    <rect x="584" y="56" width="520" height="78" rx="12" fill="#e3f1ea" stroke="#1f6f50"/>
+    <text x="844" y="90" text-anchor="middle" font-size="22" fill="#1f6f50" font-weight="700">stake part: the writer's own key</text>
+    <text x="844" y="118" text-anchor="middle" font-size="17" fill="#1f6f50">rewards and governance stay with the writer</text>
+    <text x="0" y="182" font-size="17" fill="#5c677d">Checked on-chain: every continuing Position keeps its exact address, stake key included.</text>
+  </svg>
+  <div class="cols" style="margin-top:14px; gap:32px">
+    <ul>
+      <li><strong>eUTxO</strong>: every Position and listing is its own UTxO, so trades never queue behind each other.</li>
+      <li><strong>Reference scripts</strong> keep transactions small and cheap.</li>
+    </ul>
+    <ul>
+      <li><strong>IOG contracts-library</strong>: Settings for parameters and pause; a 2-of-3 smart wallet as the treasury.</li>
+      <li>Scaffolded with <strong>cardano-init</strong>: Aiken, MeshJS, Yaci DevKit.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Sworn</span><span>7</span></div>
+</section>
+
+<!-- 8. Business model -->
+<section class="slide">
+  <p class="kicker">Business model</p>
+  <h2>10% of every premium, from the seller's side.</h2>
+  <div class="cols">
+    <div>
+      <p>Buyers pay the listed price, nothing hidden: the app shows the full cost, deposits and network fee included, before you sign.</p>
+      <p>Fees accrue at a fee address and are swept into a <strong>2-of-3 multisig treasury</strong> (contracts-library smart wallet). Rate and recipient are protocol parameters, changed through propose → delay → apply.</p>
+      <p class="muted">Example: 1,000 calls sold at 5 ADA = 5,000 ADA of premium → 500 ADA to the treasury.</p>
+    </div>
+    <svg width="520" height="330" viewBox="0 0 520 330">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker></defs>
+      <rect x="170" y="0" width="180" height="64" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+      <text x="260" y="40" text-anchor="middle" font-size="21" font-weight="700">Premium 100</text>
+      <path d="M220 66 L 110 140" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
+      <path d="M300 66 L 410 140" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
+      <rect x="0" y="142" width="220" height="64" rx="12" fill="#e3f1ea" stroke="#1f6f50"/>
+      <text x="110" y="182" text-anchor="middle" font-size="20" font-weight="700" fill="#1f6f50">Seller gets 90</text>
+      <rect x="300" y="142" width="220" height="64" rx="12" fill="#fff" stroke="#14213d"/>
+      <text x="410" y="182" text-anchor="middle" font-size="20" font-weight="700">Fee 10</text>
+      <path d="M410 208 L 410 252" stroke="#14213d" stroke-width="3" marker-end="url(#a2)"/>
+      <rect x="300" y="254" width="220" height="64" rx="12" fill="#14213d"/>
+      <text x="410" y="292" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Treasury (2-of-3)</text>
+    </svg>
+  </div>
+  <div class="foot"><span>Sworn</span><span>8</span></div>
+</section>
+
+<!-- 9. Proof -->
+<section class="slide">
+  <p class="kicker">Proof it works</p>
+  <h2>Tested rule by rule, and live on preprod.</h2>
+  <table>
+    <tr><th>Evidence</th><th>What it shows</th></tr>
+    <tr><td><strong>82</strong> Aiken checks</td><td>One test per rule, each breaking a valid transaction in exactly one way; every rule mutation-checked.</td></tr>
+    <tr><td>Devnet end-to-end</td><td>Earn → fill → exercise → cancel → close → reclaim for a call and a put, every token balance asserted exactly. <code>just test</code>: ~2 minutes.</td></tr>
+    <tr><td><strong>17</strong> preprod transactions</td><td>The scripted demo on real wallets: both lifecycles, a fee sweep, a 2-of-3 treasury payout. Every hash is in the README.</td></tr>
+    <tr><td>Golden vector</td><td>The option's token name is computed identically in Aiken and TypeScript, pinned in both test suites.</td></tr>
+    <tr><td>Web app</td><td>Earn, Protect, Market, Portfolio with a CIP-30 wallet, full cost shown before every signature.</td></tr>
+  </table>
+  <div class="foot"><span>Sworn</span><span>9</span></div>
+</section>
+
+<!-- 10. The app -->
+<section class="slide">
+  <p class="kicker">The app, on preprod</p>
+  <h2>Buy protection in a few clicks.</h2>
+  <div class="cols" style="gap:32px">
+    <div>
+      <img class="shot" src="img/market.png" alt="Market page listing live calls and puts on preprod">
+      <div class="shotcap">Market: live options on preprod, each backed by locked collateral.</div>
+    </div>
+    <div>
+      <img class="shot" src="img/review.png" alt="Review panel showing the full cost of a purchase before signing">
+      <div class="shotcap">Before signing: the full change to your wallet, fee and deposits included.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Sworn</span><span>10</span></div>
+</section>
+
+<!-- 11. Roadmap -->
+<section class="slide">
+  <p class="kicker">To mainnet</p>
+  <h2>What comes next</h2>
+  <div class="cols">
+    <ul>
+      <li><strong>Security audit</strong> of both validators and the contracts-library integration.</li>
+      <li><strong>USDCx</strong> as the quote asset (tUSD is a test stand-in).</li>
+      <li><strong>Fee waiver</strong> below a minimum, so small trades carry no fee output.</li>
+    </ul>
+    <ul>
+      <li>Finished product design and a hosted app.</li>
+      <li>More underlyings: any Cardano native token can back a call.</li>
+      <li>Market-maker tooling: write and quote series programmatically from the off-chain library.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Sworn</span><span>11</span></div>
+</section>
+
+<!-- 12. Team -->
+<section class="slide">
+  <p class="kicker">Team</p>
+  <h1 style="font-size:54px">Samuel Chuku · Hirving Labs</h1>
+  <p style="max-width:900px">Sworn: fully collateralised options on Cardano. Earn yield on ADA without giving up staking; protect it without trusting an oracle.</p>
+  <p class="muted" style="margin-top:40px">Built with IOG's contracts-library and cardano-init, Aiken, MeshJS, Yaci DevKit and Demeter.<br>Prototype, not audited. Test network only.</p>
+  <div class="foot"><span>Sworn</span><span>12</span></div>
+</section>
+
+<script>
+  // A screenshot not captured yet shows as a labelled placeholder, not a broken image.
+  for (const img of document.querySelectorAll("img.shot")) {
+    img.addEventListener("error", () => {
+      const box = document.createElement("div");
+      box.className = "shot";
+      box.style.cssText = "height:360px;display:flex;align-items:center;justify-content:center;border-style:dashed;color:#5c677d;font-size:18px;background:#fff";
+      box.textContent = "Screenshot pending: " + img.getAttribute("src");
+      img.replaceWith(box);
+    });
+  }
+</script>
+</body>
+</html>
