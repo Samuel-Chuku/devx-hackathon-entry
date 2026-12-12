@@ -1,24 +1,167 @@
-import { useMarket } from "../market";
-import { Listings } from "./Listings";
+import "./pages.css";
 
-// Protect (design §0): insure ADA below a price until a date, for a fee known
-// upfront. That is buying a put that a tUSD holder has written: the right to
-// sell ADA at the strike, paid from tUSD already locked on-chain.
+import { useMemo, useState } from "react";
+
+import { QUOTE } from "../chain";
+import { amt, usd } from "../format";
+import { useMarket } from "../market";
+import { useMine } from "../mine";
+import { useAdaPrice } from "../price";
+import { PageHead, useShell } from "../shell/Shell";
+import { ChoiceCards } from "../ui/cards";
+import { Button, Segmented } from "../ui/controls";
+import { Card, Empty, KpiStrip, LoadingNum, Notice } from "../ui/display";
+import { BadgeDollarSign } from "../ui/icons";
+import { Illustration } from "../ui/Illustration";
+import { useWallet } from "../wallet";
+import { BuyTicket } from "./BuyTicket";
+import { groupListings, ListingsBoard, listingKey } from "./ListingsBoard";
+import { MyStats } from "./MyStats";
+import { WriteTicket } from "./WriteTicket";
+
+// Protect (design §0): insure ADA below a price until a date, for a premium
+// known upfront: buy a put that a tUSD holder has written. The dollars are
+// already locked on-chain, so the payout cannot fail. Or, as that tUSD
+// holder, write a cash-secured put and get paid for it.
+
+type Mode = "buy" | "write";
+
 export function Protect() {
+  const { settings, address, balances } = useWallet();
+  const { openFaucet } = useShell();
   const market = useMarket();
+  const mine = useMine(market);
+  const price = useAdaPrice();
+  const [mode, setMode] = useState<Mode>("buy");
+  const [selected, setSelected] = useState<string>();
+  const feeBps = settings?.current.feeBps ?? 1000n;
   const now = BigInt(Date.now());
-  const puts = market.listings
-    .filter((l) => l.series?.kind === "put" && l.series.expiry > now)
-    .sort((a, b) => Number(a.series!.expiry - b.series!.expiry));
+
+  const puts = useMemo(() => groupListings(market.listings, now, "put").flat(), [market.listings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = puts.find((l) => listingKey(l) === selected) ?? puts[0];
+  const kpis = useMemo(() => {
+    const live = market.positions.filter((p) => p.position.series.kind === "put" && p.position.series.expiry > now);
+    const lockedTusd = live.reduce(
+      (s, p) => s + (p.position.outstanding * p.position.series.unitSize * p.position.series.strikeNum) / p.position.series.strikeDen,
+      0n,
+    );
+    return { lockedTusd };
+  }, [market.positions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reload = mine?.reload ?? (() => void market.reload());
+  const noTusd = address && (balances.get(QUOTE) ?? 0n) === 0n;
+
+  const left = (
+    <div className="sw-col">
+      <PageHead
+        title={mode === "buy" ? "Cap your downside" : "Get paid to back a put"}
+        sub={
+          mode === "buy"
+            ? "Buy the right to sell your ADA at a set price until a date. You pay once, upfront, and that is the most you can lose."
+            : "Lock tUSD and promise to buy ADA at the strike if it falls. Buyers pay you the premium as they buy."
+        }
+        right={
+          <Segmented
+            label="Protect"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "buy", label: "Buy protection" },
+              { value: "write", label: "Write a put" },
+            ]}
+          />
+        }
+      />
+      <ChoiceCards selected="protect" />
+      <MyStats mine={mine} />
+      {market.error && (
+        <Notice>
+          {market.error}{" "}
+          <Button size="sm" onClick={() => void market.reload()}>
+            Try again
+          </Button>
+        </Notice>
+      )}
+      <KpiStrip
+        items={[
+          { label: "tUSD locked in puts", value: market.loading ? <LoadingNum /> : amt(kpis.lockedTusd, "tUSD", 0) },
+          { label: "Put listings", value: market.loading ? <LoadingNum /> : puts.length.toString() },
+          { label: "ADA price", value: price ? usd(price) : "Unavailable" },
+          { label: "Fee, paid by sellers", value: `${Number(feeBps) / 100}%` },
+        ]}
+      />
+      {mode === "buy" ? (
+        !market.loading && puts.length === 0 ? (
+          <Empty
+            art={<Illustration name="empty" width={160} height={120} />}
+            title="No protection for sale right now."
+            body="Puts appear here when tUSD holders write them. Write one yourself and you'll be the first seller."
+            action={
+              <Button variant="ink" size="lg" onClick={() => setMode("write")}>
+                Write a put
+              </Button>
+            }
+          />
+        ) : (
+          <ListingsBoard
+            title="Protection for sale"
+            listings={market.listings.filter((l) => l.series?.kind === "put")}
+            loading={market.loading}
+            kinds={false}
+            selected={current ? listingKey(current) : undefined}
+            onSelect={(l) => setSelected(listingKey(l))}
+            empty="No protection for sale right now."
+          />
+        )
+      ) : noTusd ? (
+        <Empty
+          art={<Illustration name="faucet" width={160} height={120} />}
+          title="You need test dollars to back a put."
+          body="A put locks tUSD at the strike. Get 1,000 test dollars from the faucet; they are an unbacked stand-in for USDCx."
+          action={
+            <Button variant="ink" size="lg" onClick={openFaucet}>
+              <BadgeDollarSign />
+              Get test dollars
+            </Button>
+          }
+        />
+      ) : null}
+      <Card title={mode === "buy" ? "How protection works" : "How a cash-secured put works"}>
+        <ol className="sw-steps">
+          {(mode === "buy"
+            ? [
+                ["Pick a strike and a date", "Each put lets you sell its ADA at the strike, whatever the market price, until it expires."],
+                ["Pay once", `The premium is the most you can lose. The ${Number(feeBps) / 100}% fee comes out of the seller's side.`],
+                ["If ADA falls below the strike", "Exercise from Portfolio: you deliver the ADA and receive the dollars already locked on-chain. The payout cannot fail."],
+              ]
+            : [
+                ["Lock and list", "The tUSD to buy the ADA at the strike is locked in a position at your own stake key, and the options go on sale in the same transaction."],
+                ["Get paid as they sell", `Each buyer pays the premium straight to your wallet, less the ${Number(feeBps) / 100}% fee.`],
+                ["At expiry", "If ADA is below the strike, holders may sell you their ADA at the strike. Whatever is not exercised, you reclaim from Portfolio."],
+              ]
+          ).map(([t, b], i) => (
+            <li key={t}>
+              <span className="sw-steps__n">{i + 1}</span>
+              <div>
+                <div className="sw-steps__t">{t}</div>
+                <div className="sw-steps__b">{b}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </div>
+  );
+
+  // No puts for sale: no ticket, so the page takes the full width.
+  if (mode === "buy" && !current) return left;
   return (
-    <section>
-      <h2>Protect</h2>
-      <p>
-        Insure your ADA below a price until a date, for a fee you know upfront. Each protection lets you sell its ADA
-        at the strike before expiry, whatever the market price; the dollars are already locked, so the payout cannot
-        fail. Exercise it from Portfolio. <button onClick={market.reload}>Refresh</button>
-      </p>
-      <Listings market={market} rows={puts} empty="No protection is for sale right now." />
-    </section>
+    <div className="sw-tradegrid">
+      {left}
+      {mode === "write" ? (
+        <WriteTicket kind="put" price={price} onDone={reload} />
+      ) : (
+        <BuyTicket key={listingKey(current!)} l={current!} positions={market.positions} onDone={reload} />
+      )}
+    </div>
   );
 }

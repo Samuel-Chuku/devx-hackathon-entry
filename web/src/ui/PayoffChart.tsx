@@ -89,8 +89,12 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
   ys.forEach((y, i) => {
     if (y < 0) lastLoss = i;
   });
-  const lossIdx = firstLoss < 0 ? worst : Math.round((firstLoss + lastLoss) / 2);
-  const lossY = (zero + py(ys[lossIdx] ?? 0)) / 2 + 4;
+  // Keep the label away from the breakeven tag: toward the end of the loss
+  // stretch that is far from where the line crosses zero.
+  const crossesAtEnd = firstLoss === 0; // loss on the left, crossing on its right
+  const lossIdx =
+    firstLoss < 0 ? worst : Math.round(firstLoss + (lastLoss - firstLoss) * (crossesAtEnd ? 0.3 : 0.75));
+  const lossY = Math.max(zero + 14, zero + (py(ys[lossIdx] ?? 0) - zero) * 0.6 + 4);
 
   const sx = px(strike);
   const strikeTag = `Strike ${usd(strike)}`;
@@ -140,7 +144,7 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
 
         {hasLoss && (
           <text
-            x={Math.min(Math.max(px(xs[lossIdx]!), 60), W - 60)}
+            x={Math.min(Math.max(px(xs[lossIdx]!), lossLabel.length * 3.2 + 6), W - lossLabel.length * 3.2 - 6)}
             y={Math.min(lossY, H - M.bottom - 4)}
             textAnchor="middle"
             className="sw-payoff__loss"
