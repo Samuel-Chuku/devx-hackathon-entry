@@ -5,6 +5,7 @@ import { type OptionKind, type Series, strikePay, termsError } from "sworn-off-c
 import { MIN_ORDER, QUOTE } from "../chain";
 import { labelled } from "../cost";
 import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usdFine } from "../format";
+import { writerPayoff } from "../payoff";
 import { useShell } from "../shell/Shell";
 import { AmountInput, Button, Chips, Field } from "../ui/controls";
 import { BadgeDollarSign, Check, Wallet } from "../ui/icons";
@@ -115,10 +116,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
   const K = Number(k.strikeNum) / Number(k.strikeDen);
   const sizeAda = size ? num(size) : 0;
   const netAda = num(net);
-  const pl = call
-    ? (p: number) => netAda - sizeAda * Math.max(0, 1 - K / p)
-    : (p: number) => netAda - sizeAda * Math.max(0, K / p - 1);
-  const breakeven = call ? (sizeAda > netAda ? K / (1 - netAda / sizeAda) : undefined) : sizeAda > 0 ? K / (1 + netAda / sizeAda) : undefined;
+  const { pl, breakeven } = writerPayoff(kind, sizeAda, netAda, K);
 
   const details = (built: BuiltTx) => {
     const position = labelled(built, "position");

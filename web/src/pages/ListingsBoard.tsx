@@ -5,48 +5,20 @@ import { seriesId } from "sworn-off-chain";
 
 import { QUOTE } from "../chain";
 import { amt, shortAddr } from "../format";
-import type { MarketListing } from "../market";
+import { groupListings, type KindFilter, listingKey, type MarketListing } from "../market";
+
+export { groupListings, listingKey } from "../market";
+export type { KindFilter };
 import { Button, FilterPills, SearchField } from "../ui/controls";
 import { Check, Copy, Search } from "../ui/icons";
-import { LoadingRows, seriesLabel, TableCard } from "../ui/Table";
+import { seriesLabel } from "../format";
+import { LoadingRows, TableCard } from "../ui/Table";
 
 // Listings grouped by series (components.md §11): a 48px group header with
 // the series and its totals, then one row per listing, cheapest first.
 // "Buy" opens that listing in the Payoff ticket beside the table.
 
-export type KindFilter = "all" | "call" | "put";
-
 const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
-export const listingKey = (l: MarketListing) => `${l.utxo.input.txHash}#${l.utxo.input.outputIndex}`;
-
-/** Live listings with known terms, grouped by series: soonest expiry first, cheapest listing first. */
-export function groupListings(listings: MarketListing[], now: bigint, kind: KindFilter = "all", query = "") {
-  const q = query.trim().toLowerCase();
-  const live = listings.filter(
-    (l) =>
-      l.series &&
-      l.series.expiry > now &&
-      (kind === "all" || l.series.kind === kind) &&
-      (!q || seriesLabel(l.series).toLowerCase().includes(q) || l.listing.sellerPayout.toLowerCase().includes(q)),
-  );
-  const groups = new Map<string, MarketListing[]>();
-  for (const l of live) {
-    const id = seriesId(l.series!);
-    groups.set(id, [...(groups.get(id) ?? []), l]);
-  }
-  // ADA prices before tUSD prices, then by price per option.
-  const cheapest = (a: MarketListing, b: MarketListing) =>
-    (a.listing.priceAsset === "lovelace" ? 0 : 1) - (b.listing.priceAsset === "lovelace" ? 0 : 1) ||
-    Number(a.listing.pricePerUnit - b.listing.pricePerUnit);
-  return [...groups.values()]
-    .map((ls) => ls.sort(cheapest))
-    .sort(
-      (a, b) =>
-        Number(a[0]!.series!.expiry - b[0]!.series!.expiry) ||
-        Number(a[0]!.series!.strikeNum * b[0]!.series!.strikeDen - b[0]!.series!.strikeNum * a[0]!.series!.strikeDen),
-    );
-}
-
 export function ListingsBoard({
   title,
   listings,

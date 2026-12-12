@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type ListingUtxo, type PositionUtxo, type Series, seriesId } from "sworn-off-chain";
 
 import { read, readOnly } from "./chain";
+import { seriesLabel } from "./format";
 
 // Market data, read from the chain on each load (design §3–6: no caches).
 // Series terms come from Position datums (design §7: never one call per
@@ -48,4 +49,38 @@ export function useMarket(): Market {
   }, [reload]);
 
   return { listings, positions, series, loading, error, reload };
+}
+
+// ------------------------------------------------- grouping (Market, Protect) ---
+
+export type KindFilter = "all" | "call" | "put";
+
+export const listingKey = (l: MarketListing) => `${l.utxo.input.txHash}#${l.utxo.input.outputIndex}`;
+
+/** Live listings with known terms, grouped by series: soonest expiry first, cheapest listing first. */
+export function groupListings(listings: MarketListing[], now: bigint, kind: KindFilter = "all", query = "") {
+  const q = query.trim().toLowerCase();
+  const live = listings.filter(
+    (l) =>
+      l.series &&
+      l.series.expiry > now &&
+      (kind === "all" || l.series.kind === kind) &&
+      (!q || seriesLabel(l.series).toLowerCase().includes(q) || l.listing.sellerPayout.toLowerCase().includes(q)),
+  );
+  const groups = new Map<string, MarketListing[]>();
+  for (const l of live) {
+    const id = seriesId(l.series!);
+    groups.set(id, [...(groups.get(id) ?? []), l]);
+  }
+  // ADA prices before tUSD prices, then by price per option.
+  const cheapest = (a: MarketListing, b: MarketListing) =>
+    (a.listing.priceAsset === "lovelace" ? 0 : 1) - (b.listing.priceAsset === "lovelace" ? 0 : 1) ||
+    Number(a.listing.pricePerUnit - b.listing.pricePerUnit);
+  return [...groups.values()]
+    .map((ls) => ls.sort(cheapest))
+    .sort(
+      (a, b) =>
+        Number(a[0]!.series!.expiry - b[0]!.series!.expiry) ||
+        Number(a[0]!.series!.strikeNum * b[0]!.series!.strikeDen - b[0]!.series!.strikeNum * a[0]!.series!.strikeDen),
+    );
 }

@@ -2,17 +2,18 @@ import type { BuiltTx } from "@meshsdk/core";
 import { useEffect, useState } from "react";
 import { collateral, fillFee, paymentKeyHashOf, type PositionUtxo, seriesId, strikePay } from "sworn-off-chain";
 
-import { MIN_ORDER, QUOTE } from "../chain";
+import { QUOTE } from "../chain";
 import { labelled } from "../cost";
 import { amt, BASE, dayText, leftText, strikeUsd, usdFine } from "../format";
 import { useTxTimes } from "../history";
 import type { MarketListing } from "../market";
+import { buyerPayoff, meetsMinOrder, minOrder, minUnits as minUnitsFor } from "../payoff";
 import { useAdaPrice } from "../price";
 import { useShell } from "../shell/Shell";
 import { Button, Stepper } from "../ui/controls";
 import { liveState, useMinute } from "../ui/display";
 import { Clock, Wallet } from "../ui/icons";
-import { seriesLabel } from "../ui/Table";
+import { seriesLabel } from "../format";
 import { Ticket } from "../ui/Ticket";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
@@ -27,12 +28,7 @@ import { useWallet } from "../wallet";
 const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
 const num = (n: bigint) => Number(n) / Number(BASE);
 
-/** Fewest options whose premium reaches the minimum order (or the whole listing). */
-function minUnits(l: MarketListing): bigint {
-  const min = l.listing.priceAsset === "lovelace" ? MIN_ORDER.ada : MIN_ORDER.tusd;
-  const n = (min + l.listing.pricePerUnit - 1n) / l.listing.pricePerUnit;
-  return n < 1n ? 1n : n > l.units ? l.units : n;
-}
+const minUnits = (l: MarketListing) => minUnitsFor(l.listing.pricePerUnit, l.units, l.listing.priceAsset);
 
 export function BuyTicket({
   l,
@@ -61,7 +57,7 @@ export function BuyTicket({
   const premium = units * l.listing.pricePerUnit;
   const feeBps = settings?.current.feeBps ?? 1000n;
   const fee = fillFee(premium, feeBps);
-  const min = l.listing.priceAsset === "lovelace" ? MIN_ORDER.ada : MIN_ORDER.tusd;
+  const min = minOrder(l.listing.priceAsset);
   const all = units === l.units;
   const sizeAda = units * s.unitSize;
   const c = collateral(s);
@@ -76,26 +72,7 @@ export function BuyTicket({
   const size = num(sizeAda);
   const prem = num(premium);
   const inAda = l.listing.priceAsset === "lovelace";
-  const pl =
-    s.kind === "call"
-      ? inAda
-        ? (p: number) => size * Math.max(0, 1 - K / p) - prem
-        : (p: number) => size * Math.max(0, p - K) - prem
-      : inAda
-        ? (p: number) => (size * Math.max(0, K - p)) / p - prem
-        : (p: number) => size * Math.max(0, K - p) - prem;
-  const breakeven =
-    s.kind === "call"
-      ? inAda
-        ? prem < size
-          ? K / (1 - prem / size)
-          : undefined
-        : K + prem / size
-      : inAda
-        ? K / (1 + prem / size)
-        : K - prem / size > 0
-          ? K - prem / size
-          : undefined;
+  const { pl, breakeven } = buyerPayoff(s.kind, inAda, size, prem, K);
 
   const reason = settings?.current.paused
     ? "Sworn is paused. Buying is off for now; exercising still works."
@@ -103,7 +80,7 @@ export function BuyTicket({
       ? "This is your own listing. Cancel it from Portfolio instead."
       : state === "closed"
         ? `This series expired at ${dayText(s.expiry)}.`
-        : premium < min && !all
+        : !meetsMinOrder(units, l.listing.pricePerUnit, l.units, l.listing.priceAsset)
           ? `The minimum order is ${amt(min, asset, 0)} of premium, or the whole listing.`
           : (balances.get(l.listing.priceAsset) ?? 0n) < premium
             ? `Not enough ${asset}: this costs ${amt(premium, asset)} before deposits.`

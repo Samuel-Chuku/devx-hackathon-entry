@@ -1,3 +1,5 @@
+import type { Series } from "sworn-off-chain";
+
 // Amounts: ADA and tUSD both have 6 decimals. Option tokens are whole units.
 
 export const BASE = 1_000_000n;
@@ -106,4 +108,12 @@ export function relText(ms: number, now = Date.now()): string {
 /** "addr_test1…7f3k" */
 export function shortAddr(a: string): string {
   return a.length > 16 ? `${a.slice(0, 10)}…${a.slice(-4)}` : a;
+}
+
+/** "ADA Call · $0.80 · 19 Dec"; with `time`, the expiry time too: "19 Dec 09:23". */
+export function seriesLabel(s: Series, time = false): string {
+  const when = time
+    ? new Date(Number(s.expiry)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "")
+    : dayText(s.expiry);
+  return `ADA ${s.kind === "call" ? "Call" : "Put"} · ${strikeUsd(s.strikeNum, s.strikeDen)} · ${when}`;
 }
