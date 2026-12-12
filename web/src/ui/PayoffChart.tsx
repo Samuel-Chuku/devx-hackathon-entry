@@ -95,6 +95,18 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
   const lossIdx =
     firstLoss < 0 ? worst : Math.round(firstLoss + (lastLoss - firstLoss) * (crossesAtEnd ? 0.3 : 0.75));
   const lossY = Math.max(zero + 14, zero + (py(ys[lossIdx] ?? 0) - zero) * 0.6 + 4);
+  // Clear of the "Now" tag too: if they would meet, the label moves past it.
+  const lossHalf = lossLabel.length * 3.4;
+  let lossX = Math.min(Math.max(px(xs[lossIdx] ?? 0), lossHalf + 6), W - lossHalf - 6);
+  if (now !== undefined && now > x0 && now < x1) {
+    const nowHalf = tagW(`Now ${usd(now)}`) / 2;
+    // The tag is clamped inside the chart, so its centre can sit off the dot.
+    const nowX = Math.min(Math.max(px(now), nowHalf), W - nowHalf);
+    if (Math.abs(lossX - nowX) < nowHalf + lossHalf + 8) {
+      const right = nowX + nowHalf + lossHalf + 8;
+      lossX = right + lossHalf + 6 <= W ? right : Math.max(lossHalf + 6, nowX - nowHalf - lossHalf - 8);
+    }
+  }
 
   const sx = px(strike);
   const strikeTag = `Strike ${usd(strike)}`;
@@ -144,7 +156,7 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
 
         {hasLoss && (
           <text
-            x={Math.min(Math.max(px(xs[lossIdx]!), lossLabel.length * 3.2 + 6), W - lossLabel.length * 3.2 - 6)}
+            x={lossX}
             y={Math.min(lossY, H - M.bottom - 4)}
             textAnchor="middle"
             className="sw-payoff__loss"
