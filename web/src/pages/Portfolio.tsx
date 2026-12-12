@@ -1,19 +1,19 @@
 import "./pages.css";
-import "../ui/table.css";
 
 import { type ReactNode, useState } from "react";
 import { collateral, delivery, type PositionUtxo, type Series, seriesId } from "sworn-off-chain";
 
 import { explorer, QUOTE } from "../chain";
-import { amt, dayText, strikeUsd } from "../format";
+import { amt, dayText } from "../format";
 import { type PromiseEvent, useTxTimes } from "../history";
 import { type MarketListing, useMarket } from "../market";
 import { type Mine, useMine } from "../mine";
 import { PageHead, useShell } from "../shell/Shell";
 import { Button, Pill, Segmented } from "../ui/controls";
-import { Amount, Empty, ExpiryMini, liveState, LoadingNum, Notice, Reading, useMinute } from "../ui/display";
+import { Amount, Empty, ExpiryMini, liveState, Notice, useMinute } from "../ui/display";
 import { ArrowUpRight, Wallet } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
+import { LoadingRows, RowWithDetail, SeriesCell, TableCard } from "../ui/Table";
 import { useTx } from "../ui/Tx";
 import { useWallet } from "../wallet";
 import { MyStats } from "./MyStats";
@@ -145,69 +145,6 @@ export function Portfolio() {
         </>
       )}
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ pieces ---
-
-function TableCard({ title, loading, right, children }: { title: string; loading?: boolean; right?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="sw-tcard">
-      <div className="sw-tcard__bar">
-        <h2 className="sw-tcard__title">{title}</h2>
-        {loading ? <Reading /> : right}
-      </div>
-      <div className="sw-tcard__scroll">{children}</div>
-    </section>
-  );
-}
-
-function LoadingRows({ cols }: { cols: number }) {
-  return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <tr key={i}>
-          {Array.from({ length: cols }, (_, j) => (
-            <td key={j} className={j ? "sw-num" : undefined}>
-              <LoadingNum />
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-function SeriesCell({ s, closed }: { s: Series; closed?: boolean }) {
-  return (
-    <div className="sw-series">
-      <span className={`sw-lead sw-lead--${s.kind}`}>{s.kind === "call" ? "C" : "P"}</span>
-      <div>
-        <span className="sw-series__name">
-          ADA {s.kind === "call" ? "Call" : "Put"} · {strikeUsd(s.strikeNum, s.strikeDen)} · {dayText(s.expiry)}
-        </span>
-        <span className="sw-sub">
-          {amt(s.unitSize, "ADA", 0)} per option{closed ? " · expired" : ""}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** A row plus, under it, the review or result of whichever of its actions is running. */
-function RowWithDetail({ cols, closed, cells, regions }: { cols: number; closed?: boolean; cells: ReactNode; regions: ReactNode[] }) {
-  const shown = regions.filter(Boolean);
-  return (
-    <>
-      <tr className={`sw-row${closed ? " sw-row--closed" : ""}${shown.length ? " sw-detail-owner" : ""}`}>{cells}</tr>
-      {shown.length > 0 && (
-        <tr className="sw-detail">
-          <td colSpan={cols}>
-            <div className="sw-detail__inner">{shown}</div>
-          </td>
-        </tr>
-      )}
-    </>
   );
 }
 

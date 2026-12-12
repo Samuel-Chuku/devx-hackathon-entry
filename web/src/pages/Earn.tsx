@@ -158,7 +158,7 @@ export function Earn() {
             { label: "ADA locked in calls", value: market.loading ? <LoadingNum /> : amt(kpis.lockedAda, "ADA", 0) },
             { label: "Call listings", value: market.loading ? <LoadingNum /> : kpis.listings.toString() },
             { label: "ADA price", value: price ? usd(price) : "Unavailable" },
-            { label: "Fee", value: `${Number(feeBps) / 100}% of premium` },
+            { label: "Fee, of premium", value: `${Number(feeBps) / 100}%` },
           ]}
         />
         <Card title="How a covered call works">

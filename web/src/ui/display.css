@@ -29,7 +29,7 @@
 
 /* KPI strip (§6) */
 .sw-kpis { display: flex; flex-wrap: wrap; padding: var(--sw-5) 0; }
-.sw-kpi { flex: 1 1 140px; padding: 0 var(--sw-6); border-left: 1px solid var(--sw-line); }
+.sw-kpi { flex: 1 1 0; min-width: 0; padding: 0 var(--sw-5); border-left: 1px solid var(--sw-line); }
 .sw-kpi:first-child { border-left: none; }
 .sw-kpi__label { font: var(--sw-w-med) var(--sw-t-small)/1.2 var(--sw-font); color: var(--sw-ink-2); }
 .sw-kpi__value { margin-top: var(--sw-1); font: var(--sw-w-heavy) var(--sw-t-h2)/1.2 var(--sw-font); color: var(--sw-ink); letter-spacing: var(--sw-track-num); white-space: nowrap; }

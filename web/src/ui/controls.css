@@ -135,3 +135,25 @@
   text-align: center; border: none; outline: none; background: transparent; min-width: 0;
   font: var(--sw-w-heavy) 20px/1 var(--sw-font); color: var(--sw-ink); font-variant-numeric: tabular-nums;
 }
+
+/* Filter pills (§4) */
+.sw-fpills { display: flex; gap: var(--sw-2); flex-wrap: wrap; }
+.sw-fpill {
+  height: 32px; padding: 0 14px; border-radius: var(--sw-r-pill); border: var(--sw-hair); background: transparent;
+  font: var(--sw-w-med) 13px/1 var(--sw-font); color: var(--sw-ink-2); cursor: pointer;
+}
+.sw-fpill:hover { color: var(--sw-ink); }
+.sw-fpill[aria-checked="true"] { background: var(--sw-ink); color: var(--sw-surface); border-color: var(--sw-ink); }
+
+/* Search field (§11 toolbar) */
+.sw-search {
+  display: inline-flex; align-items: center; gap: var(--sw-2); height: 40px; padding: 0 var(--sw-4); box-sizing: border-box;
+  border-radius: var(--sw-r-pill); background: var(--sw-surface-2); color: var(--sw-ink-2); border: 1.5px solid transparent;
+}
+.sw-search:focus-within { box-shadow: var(--sw-focus); }
+.sw-search input {
+  border: none; outline: none; background: transparent; width: 160px; min-width: 0;
+  font: var(--sw-w-med) var(--sw-t-body)/1 var(--sw-font); color: var(--sw-ink);
+}
+.sw-search input:focus-visible { box-shadow: none; }
+.sw-search input::placeholder { color: var(--sw-ink-3); }

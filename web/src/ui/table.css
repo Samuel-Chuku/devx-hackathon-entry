@@ -1,6 +1,6 @@
 /* Tables (components.md §11): a card, padding 0, with a toolbar, header and 64px rows. */
 
-.sw-tcard { background: var(--sw-surface); border-radius: var(--sw-r-lg); overflow: hidden; }
+.sw-tcard { background: var(--sw-surface); border-radius: var(--sw-r-lg); overflow: hidden; container-type: inline-size; }
 [data-theme="dark"] .sw-tcard { border: var(--sw-hair); }
 .sw-tcard__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sw-3); height: 64px; padding: 0 var(--sw-6); }
 .sw-tcard__title { margin: 0; font: var(--sw-w-bold) var(--sw-t-h3)/1.2 var(--sw-font); color: var(--sw-ink); }
@@ -38,3 +38,30 @@
 
 .sw-mono { font: var(--sw-w-reg) var(--sw-t-small)/1 var(--sw-mono); color: var(--sw-ink-2); }
 .sw-tcard__empty { padding: var(--sw-5) var(--sw-6) var(--sw-6); font: var(--sw-w-reg) var(--sw-t-body)/1.5 var(--sw-font); color: var(--sw-ink-2); }
+
+/* Listings grouped by series (§11 Market) */
+.sw-table tr.sw-group td { height: 48px; background: var(--sw-surface); font-weight: var(--sw-w-heavy); border-bottom: 1px solid var(--sw-line); }
+.sw-group__in { display: flex; align-items: center; justify-content: space-between; gap: var(--sw-3); }
+.sw-group__name { display: inline-flex; align-items: center; gap: var(--sw-3); font: var(--sw-w-heavy) var(--sw-t-body)/1 var(--sw-font); white-space: nowrap; }
+.sw-group__kpi { font: var(--sw-w-med) var(--sw-t-small)/1 var(--sw-font); color: var(--sw-ink-2); white-space: nowrap; }
+.sw-table tr.sw-row[aria-selected="true"] td { background: var(--sw-surface-2); }
+.sw-table tr.sw-row[aria-selected="true"] td:first-child { box-shadow: none; border-left: 4px solid var(--sw-ink); padding-left: 20px; }
+.sw-seller { display: inline-flex; align-items: center; gap: var(--sw-1); white-space: nowrap; }
+.sw-iconbtn-sm {
+  width: 40px; height: 40px; border: none; border-radius: var(--sw-r-pill); background: transparent; color: var(--sw-ink-3);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.sw-iconbtn-sm:hover { color: var(--sw-ink); background: var(--sw-surface); }
+.sw-tcard__tools { display: flex; align-items: center; gap: var(--sw-3); flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 959px) { .sw-tcard__bar { height: auto; padding: var(--sw-4) var(--sw-4); flex-wrap: wrap; } }
+
+/* A table beside the ticket can be narrow: tighter cells, so every column stays in view. */
+@container (max-width: 760px) {
+  .sw-table th, .sw-table td { padding-left: var(--sw-3); padding-right: var(--sw-3); }
+  .sw-table th:first-child, .sw-table td:first-child { padding-left: var(--sw-5); }
+  .sw-table th:last-child, .sw-table td:last-child { padding-right: var(--sw-5); }
+  .sw-table tr.sw-row[aria-selected="true"] td:first-child { padding-left: 16px; }
+  .sw-group__per { display: none; }
+  .sw-tcard__bar { height: auto; min-height: 64px; padding: var(--sw-3) var(--sw-5); flex-wrap: wrap; }
+  .sw-search input { width: 120px; }
+}

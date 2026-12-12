@@ -85,7 +85,11 @@ export function PayoffChart({ pl, strike, now, breakeven, lossLabel, unit }: Pay
   // The label sits inside the hatch, midway between the zero line and the
   // curve, part-way into the loss stretch.
   const firstLoss = ys.findIndex((y) => y < 0);
-  const lossIdx = firstLoss < 0 ? worst : Math.round(firstLoss + (worst - firstLoss) * 0.7);
+  let lastLoss = firstLoss;
+  ys.forEach((y, i) => {
+    if (y < 0) lastLoss = i;
+  });
+  const lossIdx = firstLoss < 0 ? worst : Math.round((firstLoss + lastLoss) / 2);
   const lossY = (zero + py(ys[lossIdx] ?? 0)) / 2 + 4;
 
   const sx = px(strike);
