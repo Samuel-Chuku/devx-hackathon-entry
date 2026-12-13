@@ -1,0 +1,12 @@
+/* Token marks (components.md §5.2): neutrals only. */
+.sw-token { flex: none; display: inline-block; vertical-align: -3px; }
+.sw-token__solid { fill: var(--sw-ink); }
+.sw-token__on-solid { fill: none; stroke: var(--sw-surface); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sw-token__ring { fill: var(--sw-surface); stroke: var(--sw-ink); stroke-width: 1.5; }
+.sw-token__soft { fill: var(--sw-surface-2); stroke: var(--sw-line); stroke-width: 1; }
+.sw-token__line { fill: none; stroke: var(--sw-ink); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sw-tokenlabel { display: inline-flex; align-items: center; gap: 6px; }
+.sw-tokenlabel .sw-token { vertical-align: 0; }
+/* On a selected (ink) chip or pill the ADA mark flips, so it never vanishes into the fill. */
+[aria-checked="true"] .sw-token__solid { fill: var(--sw-surface); }
+[aria-checked="true"] .sw-token__on-solid { stroke: var(--sw-ink); }

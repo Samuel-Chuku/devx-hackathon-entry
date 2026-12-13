@@ -14,6 +14,7 @@ import { AmountInput, Button, Chips } from "../ui/controls";
 import { BadgeDollarSign, Check, Plug } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
+import { TokenIcon } from "../ui/TokenIcon";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -265,7 +266,12 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                   onChange={(v) => setSettlePick(v)}
                   options={dollars.map((d) => ({
                     value: d.unit,
-                    label: d.name,
+                    label: (
+                      <span className="sw-tokenlabel">
+                        <TokenIcon unit={d.unit} />
+                        {d.name}
+                      </span>
+                    ),
                     sub: d.name === "tUSDM" ? "Moneta's test USDM" : "Sworn's test dollar",
                   }))}
                 />
@@ -406,7 +412,15 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                 grid={DOLLARS.length + 1}
                 value={payUnit}
                 onChange={(v) => setPayUnit(v)}
-                options={[...DOLLARS.map((d) => ({ value: d.unit, label: d.name })), { value: "lovelace", label: "ADA" }]}
+                options={[...DOLLARS.map((d) => d.unit), "lovelace"].map((u) => ({
+                  value: u,
+                  label: (
+                    <span className="sw-tokenlabel">
+                      <TokenIcon unit={u} />
+                      {assetName(u)}
+                    </span>
+                  ),
+                }))}
               />
               <label className="sw-wform__label sw-wform__label--gap" htmlFor={`${id}-premium`}>
                 Premium you ask, per option

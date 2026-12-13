@@ -63,6 +63,13 @@ export function amt(n: bigint, unit: string, minDec = 2): string {
   return `${p.neg ? "−" : ""}${p.int}${p.dec} ${unit}`;
 }
 
+/** A balance cut (not rounded) to at most `maxDec` decimals, for tight spots: 19,972.886483 → "19,972.8864". */
+export function shortAmount(n: bigint, maxDec = 4, minDec = 2): string {
+  const step = 10n ** BigInt(6 - maxDec);
+  const p = amountParts((n / step) * step, minDec);
+  return `${p.neg ? "−" : ""}${p.int}${p.dec}`;
+}
+
 /** A strike as dollars per ADA, at least 2 decimals: "$0.20". */
 export function strikeUsd(num: bigint, den: bigint): string {
   const p = amountParts((num * BASE) / den, 2);

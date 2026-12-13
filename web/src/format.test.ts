@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Series } from "sworn-off-chain";
 
-import { amountParts, amt, leftText, seriesLabel, shortAddr, strikeUsd, TUSDM_UNIT, usd, usdFine } from "./format";
+import { amountParts, amt, leftText, seriesLabel, shortAddr, shortAmount, strikeUsd, TUSDM_UNIT, usd, usdFine } from "./format";
 
 // The design's number rules (sworn-ui Law 4): grouped, decimals apart,
 // money never rounded, units always shown.
@@ -57,5 +57,14 @@ describe("time and labels", () => {
 
   it("shortens addresses to their ends", () => {
     expect(shortAddr("addr_test1qreuatuv24uarzs25lcj5zqg8ts576kv8k")).toBe("addr_test1…kv8k");
+  });
+});
+
+describe("shortAmount (the wallet pill)", () => {
+  it("cuts to 4 decimals, never rounds up, keeps 2", () => {
+    expect(shortAmount(19_972_886_483n)).toBe("19,972.8864");
+    expect(shortAmount(5_999_999n)).toBe("5.9999");
+    expect(shortAmount(0n)).toBe("0.00");
+    expect(shortAmount(1_500_000n)).toBe("1.50");
   });
 });

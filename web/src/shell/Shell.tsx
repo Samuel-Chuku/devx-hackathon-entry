@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 import { mintTestDollars } from "sworn-off-chain";
 
 import { DOLLARS, keyMissing, NETWORK, provider, QUOTE } from "../chain";
-import { amt, shortAddr } from "../format";
+import { amt, shortAddr, shortAmount } from "../format";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Notice } from "../ui/display";
 import {
@@ -26,6 +26,7 @@ import {
   Umbrella,
   X,
 } from "../ui/icons";
+import { TokenIcon } from "../ui/TokenIcon";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 import { useRail, useTheme } from "./theme";
@@ -263,7 +264,10 @@ function WalletPill({
   return (
     <div className="sw-anchor" ref={ref} data-tour="wallet">
       <button type="button" className="sw-wpill" aria-expanded={picker} aria-label="Wallet menu" onClick={() => setPicker(!picker)}>
-        <span className="sw-wpill__bal">{amt(balances.get("lovelace") ?? 0n, "ADA")}</span>
+        <span className="sw-wpill__bal">
+          <TokenIcon unit="lovelace" size={18} />
+          {shortAmount(balances.get("lovelace") ?? 0n)}
+        </span>
         <span className="sw-wpill__div" />
         <span className="sw-wpill__addr">{shortAddr(address)}</span>
         <span className="sw-wpill__avatar">{(walletName ?? "W").slice(0, 1).toUpperCase()}</span>
@@ -279,7 +283,10 @@ function WalletPill({
               const n = balances.get(d.unit) ?? 0n;
               return (
                 <div className="sw-bal__row" key={d.unit}>
-                  <span className="sw-bal__name">{d.name}</span>
+                  <span className="sw-bal__name">
+                    <TokenIcon unit={d.unit} size={18} />
+                    {d.name}
+                  </span>
                   <span className="sw-bal__val">
                     {amt(n, "").trim()}
                     {n === 0n &&
