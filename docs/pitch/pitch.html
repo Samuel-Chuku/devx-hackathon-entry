@@ -60,6 +60,21 @@
   .shotcap { font-size: 16px; color: var(--ink-2); margin-top: 10px; }
   svg text { font-family: "Manrope", ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
   .seal { position: absolute; right: 80px; top: 70px; width: 190px; height: 190px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 8px 0 26px; }
+  .stat { background: var(--surface); border-radius: 20px; padding: 24px 28px; }
+  .stat .v { font-size: 54px; font-weight: 800; letter-spacing: -.03em; line-height: 1; margin-bottom: 10px; }
+  .stat .l { font-size: 19px; line-height: 1.4; color: var(--ink-2); }
+  .stat.dark { background: var(--ink); color: #fff; } .stat.dark .l { color: #D9D3CB; }
+  .src { position: absolute; left: 80px; right: 80px; bottom: 58px; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .grid5 .card { padding: 22px 20px; } .grid5 h3 { font-size: 20px; margin: 0 0 8px; } .grid5 p { font-size: 16px; line-height: 1.45; margin: 0; color: var(--ink-2); }
+  .grid5 .who { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
+  .cmp td, .cmp th { padding: 10px 20px; font-size: 18px; } .cmp th { font-size: 13px; }
+  .cmp td:first-child { font-weight: 700; width: 30%; } .cmp td.them { color: var(--ink-3); } .cmp td.us { font-weight: 700; }
+  .steps4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .steps4 .card { padding: 22px 22px; } .steps4 .n { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800; font-size: 16px; margin-bottom: 12px; }
+  .steps4 h3 { font-size: 21px; margin: 0 0 8px; } .steps4 p { font-size: 17px; line-height: 1.45; margin: 0; color: var(--ink-2); }
+  .live { display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800; font-size: 20px; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -71,6 +86,7 @@
   <p style="font-size:34px; line-height:1.25; max-width:880px; margin-bottom:34px;">Options on Cardano that <strong>cannot default</strong>, need <strong>no oracle</strong> and <strong>never liquidate</strong>.</p>
   <p><span class="tag call">Sworn Earn</span> Get paid today to promise you'll sell your ADA higher, and keep staking.</p>
   <p><span class="tag put">Sworn Protect</span> Insure your ADA below a price until a date, for a fee you know upfront.</p>
+  <a class="live" href="https://sworn-jade.vercel.app/">Try it live: sworn-jade.vercel.app</a>
   <img class="seal" src="../../web/public/brand/logo-mark.svg" alt="">
   <div class="foot"><span>Samuel Chuku · Hirving Labs</span><span>Live on Cardano preprod</span></div>
 </section>
@@ -78,7 +94,21 @@
 <!-- 2. Problem -->
 <section class="slide">
   <p class="kicker">The problem</p>
-  <h2>ADA holders want yield and protection.<br>On-chain options today ask them to trust too much.</h2>
+  <h2>Most ADA is staked, and does nothing else.</h2>
+  <div class="stats">
+    <div class="stat dark"><div class="v">21.5B ADA</div><div class="l">staked, about 58% of all ADA in circulation: roughly $2.7B at $0.125</div></div>
+    <div class="stat"><div class="v">1.3M</div><div class="l">delegating accounts earning staking rewards, and nothing more from the same ADA</div></div>
+    <div class="stat"><div class="v">$45M</div><div class="l">in all of Cardano DeFi: about 1/60 of the value that sits staked</div></div>
+  </div>
+  <p style="max-width:1040px">Holders who want more income from their ADA, or a hedge against a fall, have no simple, safe tool on Cardano. So they stake and wait. The demand is there; the product is not.</p>
+  <div class="src">Sources: Cardano Foundation staking report (Nov 2026: 57.6% of circulating ADA staked); ADAstat via CryptoWinRate (~21.49B ADA, ~1.32M active delegating accounts; accounts, not people); DefiLlama, Cardano chain TVL, 1 Dec 2026. Dollar value at the CoinGecko price on 13 Dec 2026.</div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>2</span></div>
+</section>
+
+<!-- 3. Why unsolved -->
+<section class="slide">
+  <p class="kicker">Why it's unsolved</p>
+  <h2>On-chain options ask holders to trust too much.</h2>
   <div class="cols" style="margin-top:20px">
     <div>
       <ul>
@@ -89,34 +119,68 @@
     </div>
     <div>
       <ul>
-        <li><strong>Lost staking</strong>: locking ADA in DeFi usually means giving up rewards and your governance vote.</li>
         <li><strong>Counterparty risk</strong>: a buyer's payout is only as good as the writer's next deposit.</li>
+        <li><strong>Handing over the ADA</strong>: most ways to earn more move it into someone else's pool, at someone else's risk.</li>
       </ul>
       <p class="muted" style="margin-top:22px">The people who most need a hedge are the ones these failure modes hit hardest.</p>
     </div>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>2</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>3</span></div>
 </section>
 
-<!-- 3. Idea -->
+<!-- 4. Solution -->
 <section class="slide">
-  <p class="kicker">The idea</p>
+  <p class="kicker">Our solution</p>
   <h2>Lock the whole promise up front.</h2>
-  <p style="max-width:1000px">A writer locks the full collateral when the option is created: the ADA for a call, the dollars for a put. The buyer's payout is already sitting on-chain, so there is nothing left to fail.</p>
-  <div class="big3">
-    <div class="card"><div class="num">No default</div><p>Every option token is backed 1:1 by collateral locked in a script. Supply can never exceed it.</p></div>
-    <div class="card"><div class="num">No oracle</div><p>Exercise reads no price. The holder decides whether it's worth it, before expiry.</p></div>
-    <div class="card"><div class="num">No liquidation</div><p>Nothing is under-collateralised, so nothing is ever sold off. No keepers needed.</p></div>
+  <p style="max-width:1040px">A writer locks the full collateral when the option is created: the ADA for a call, the dollars for a put. The buyer's payout is already sitting on-chain, and the locked ADA stays on the writer's own stake key.</p>
+  <div class="big3" style="grid-template-columns: repeat(4, 1fr)">
+    <div class="card"><div class="num">No default</div><p>Every option is backed 1:1 by locked collateral. Supply can never exceed it.</p></div>
+    <div class="card"><div class="num">No oracle</div><p>Exercise reads no price. The holder decides whether it's worth it.</p></div>
+    <div class="card"><div class="num">No liquidation</div><p>Nothing is under-collateralised, so nothing is sold off. No keepers.</p></div>
+    <div class="card call"><div class="num">Still staking</div><p>Locked ADA keeps earning rewards and voting for its owner.</p></div>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>3</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>4</span></div>
+</section>
+
+<!-- 5. Who benefits -->
+<section class="slide">
+  <p class="kicker">Who it's for</p>
+  <h2>Every ADA holder, and every dollar holder.</h2>
+  <div class="grid5">
+    <div class="card call"><div class="who">1.3M accounts</div><h3>Stakers</h3><p>Write calls on ADA they already hold: a premium today on top of staking rewards, without unstaking.</p></div>
+    <div class="card"><div class="who">Large holders</div><h3>Whales and treasuries</h3><p>1,000 delegators hold 57% of staked ADA. A covered call is the classic income tool for exactly them.</p></div>
+    <div class="card put"><div class="who">Worried holders</div><h3>Protection buyers</h3><p>Insure ADA below a price until a date. The fee is known upfront and is the most they can lose.</p></div>
+    <div class="card"><div class="who">Stablecoin holders</div><h3>Put writers</h3><p>Get paid now to promise to buy ADA at a lower price they already like, backed by their own dollars.</p></div>
+    <div class="card"><div class="who">Builders</div><h3>Vaults and apps</h3><p>Options are plain tokens with an open MeshJS library: build yield vaults, hedges, structured products.</p></div>
+  </div>
+  <p style="margin-top:26px; max-width:1080px">Every one of the ~1.3M staking accounts can write a covered call today with ADA it already holds, and keep its rewards. Nothing has to be moved, bridged or unstaked.</p>
+  <div class="src">Concentration: IOG reward-flow report, epoch 623 (Apr 2026): 1,000 delegators hold 57% of staked ADA. Accounts, not people.</div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>5</span></div>
+</section>
+
+<!-- 6. Why it's good DeFi -->
+<section class="slide">
+  <p class="kicker">Why it's a good DeFi product</p>
+  <h2>Safer than margin options, and cheaper to run.</h2>
+  <table class="cmp">
+    <tr><th></th><th>Margin-based options</th><th>Sworn</th></tr>
+    <tr><td>Can the seller fail to pay?</td><td class="them">Possible; margin and liquidations stand in between</td><td class="us">No. The payout is locked before the option exists</td></tr>
+    <tr><td>Price oracle</td><td class="them">Needed for margin and settlement</td><td class="us">None. Nothing to manipulate or go stale</td></tr>
+    <tr><td>Keepers, liquidation bots</td><td class="them">Must run around the clock</td><td class="us">None. No infrastructure cost to operate</td></tr>
+    <tr><td>Your ADA while it backs a trade</td><td class="them">Usually handed over</td><td class="us">On your own stake key: still staking, still voting</td></tr>
+    <tr><td>If the protocol pauses</td><td class="them">Depends on the venue</td><td class="us">Exercise, close, reclaim, cancel always work</td></tr>
+    <tr><td>Composability</td><td class="them">Positions locked in the venue</td><td class="us">Options are fungible native tokens</td></tr>
+  </table>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>6</span></div>
 </section>
 
 <!-- 4. Products -->
 <section class="slide">
   <p class="kicker">Two products, one engine</p>
+  <style>.prod li { font-size: 19px; margin-bottom: 6px; } .prod .quote { margin-bottom: 10px; } .prod.card { padding: 24px 28px; }</style>
   <h2>Earn and Protect</h2>
   <div class="cols">
-    <div class="card call">
+    <div class="card call prod">
       <img class="sticker" src="../../web/src/illustrations/earn.svg" alt="">
       <h3>Sworn Earn: covered calls</h3>
       <div class="quote" style="max-width:340px">"Get paid today to promise you'll sell your ADA at a higher price, and keep staking."</div>
@@ -124,9 +188,10 @@
         <li>Lock 10 ADA per option, promise to sell it at the strike until the expiry.</li>
         <li>Write and list in <strong>one transaction</strong>; buyers pay the premium.</li>
         <li>Your ADA stays delegated to <strong>your own stake key</strong>.</li>
+        <li><strong>ADA rises</strong>: sell at the strike, keep the premium. <strong>It doesn't</strong>: reclaim all of it, keep the premium.</li>
       </ul>
     </div>
-    <div class="card put">
+    <div class="card put prod">
       <img class="sticker" src="../../web/src/illustrations/protect.svg" alt="">
       <h3>Sworn Protect: puts</h3>
       <div class="quote" style="max-width:340px">"Insure your ADA below a price until a date, for a fee you know upfront."</div>
@@ -134,10 +199,11 @@
         <li>Buy the right to sell ADA at the strike, whatever the market does.</li>
         <li>The dollars are already locked by the writer: the payout cannot fail.</li>
         <li>Dollar holders earn a premium for writing it, in the same app.</li>
+        <li><strong>ADA falls</strong>: sell at the strike from locked dollars. <strong>It doesn't</strong>: the fee was the whole cost.</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>4</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>7</span></div>
 </section>
 
 <!-- 5. Lifecycle -->
@@ -179,7 +245,7 @@
     <!-- bottom notes -->
     <text x="0" y="410" font-size="18" style="fill:#5F5850">Writer, any time: Close (burn own options, release collateral) · After expiry: Reclaim what is left · Seller: Cancel a listing</text>
   </svg>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>5</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>8</span></div>
 </section>
 
 <!-- 6. Why no default -->
@@ -208,7 +274,7 @@
     <rect x="0" y="45" width="560" height="40" rx="8" style="fill:#17130F" opacity=".88"/>
     <text x="16" y="72" font-size="19" style="fill:#FFFFFF" font-weight="700">option tokens in circulation ≤ what is locked</text>
   </svg>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>6</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>9</span></div>
 </section>
 
 <!-- 7. Cardano native -->
@@ -229,14 +295,27 @@
   <div class="cols" style="margin-top:14px; gap:32px">
     <ul>
       <li><strong>eUTxO</strong>: every Position and listing is its own UTxO, so trades never queue behind each other.</li>
-      <li><strong>Reference scripts</strong> keep transactions small and cheap.</li>
+      <li><strong>IOG contracts-library</strong> for Settings and a 2-of-3 treasury; scaffolded with <strong>cardano-init</strong>.</li>
     </ul>
     <ul>
-      <li><strong>IOG contracts-library</strong>: Settings for parameters and pause; a 2-of-3 smart wallet as the treasury.</li>
-      <li>Scaffolded with <strong>cardano-init</strong>: Aiken, MeshJS, Yaci DevKit.</li>
+      <li><strong>Proof on preprod</strong>: a writer's stake key counts 9,997.89 ADA, exactly its wallet plus the <strong>30 ADA locked</strong> in its Sworn position. The app's Portfolio shows this for any wallet.</li>
     </ul>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>7</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>10</span></div>
+</section>
+
+<!-- Pricing -->
+<section class="slide">
+  <p class="kicker">Pricing, with no oracle</p>
+  <h2>People set every price. The contract only checks amounts and dates.</h2>
+  <div class="steps4">
+    <div class="card"><span class="n">1</span><h3>Writers set the terms</h3><p>Strike, expiry and premium. Price too high and nobody buys: writers compete like any sellers.</p></div>
+    <div class="card"><span class="n">2</span><h3>Buyers judge the price</h3><p>Payoff chart, breakeven and maximum loss, next to the live ADA price, before signing.</p></div>
+    <div class="card"><span class="n">3</span><h3>Exercise swaps at the strike</h3><p>The script checks that the right amounts move before expiry, by the chain's own clock.</p></div>
+    <div class="card"><span class="n">4</span><h3>Self-interest prices it in</h3><p>A holder exercises only when it beats the market. No feed to manipulate, nothing to go stale.</p></div>
+  </div>
+  <p class="muted" style="margin-top:28px; max-width:1060px">The app shows a live ADA price (CoinGecko, refreshed every minute) beside every strike and every purchase. It is a reference for the user: no contract ever reads it.</p>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>11</span></div>
 </section>
 
 <!-- 8. Business model -->
@@ -248,6 +327,7 @@
       <p>Buyers pay the listed price, nothing hidden: the app shows the full cost, deposits and network fee included, before you sign.</p>
       <p>Fees accrue at a fee address and are swept into a <strong>2-of-3 multisig treasury</strong> (contracts-library smart wallet). Rate and recipient are protocol parameters, changed through propose → delay → apply.</p>
       <p class="muted">Example: 1,000 calls sold at 5 ADA = 5,000 ADA of premium → 500 ADA to the treasury.</p>
+      <p class="muted">Illustration, not a forecast: if 0.1% of staked ADA (21.5M ADA) backed calls each month at a 1% premium, that is 215,000 ADA of premium and 21,500 ADA a month in fees.</p>
     </div>
     <svg width="520" height="330" viewBox="0 0 520 330">
       <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:#17130F"/></marker></defs>
@@ -264,7 +344,7 @@
       <text x="410" y="292" text-anchor="middle" font-size="19" font-weight="700" style="fill:#FFFFFF">Treasury (2-of-3)</text>
     </svg>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>8</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>12</span></div>
 </section>
 
 <!-- 9. Proof -->
@@ -277,9 +357,10 @@
     <tr><td>Devnet end-to-end</td><td>Earn → fill → exercise → cancel → close → reclaim for a call and a put, every token balance asserted exactly. <code>just test</code>: ~2 minutes.</td></tr>
     <tr><td><strong>17</strong> preprod transactions</td><td>The scripted demo on real wallets: both lifecycles, a fee sweep, a 2-of-3 treasury payout. Every hash is in the README.</td></tr>
     <tr><td>Golden vector</td><td>The option's token name is computed identically in Aiken and TypeScript, pinned in both test suites.</td></tr>
-    <tr><td><strong>46</strong> web tests</td><td>Full cost before signing, payoff and breakeven of every ticket, the minimum order, Portfolio history; mutation-checked too. <code>just build</code> and <code>just test</code> pass from a clean clone.</td></tr>
+    <tr><td><strong>66</strong> web tests</td><td>Full cost before signing, payoff and breakeven of every ticket, the minimum order, Portfolio and Activity history; mutation-checked too. <strong>182</strong> automated checks in all.</td></tr>
+    <tr><td>Live app</td><td><strong>sworn-jade.vercel.app</strong> on preprod: guided tour, live ADA price, the staking proof for any wallet.</td></tr>
   </table>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>9</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>13</span></div>
 </section>
 
 <!-- 10. The app -->
@@ -296,7 +377,7 @@
       <div class="shotcap">Before signing: the full change to your wallet, fee and deposits included.</div>
     </div>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>10</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>14</span></div>
 </section>
 
 <!-- 11. Roadmap -->
@@ -310,12 +391,12 @@
       <li><strong>Fee waiver</strong> below a minimum, so small trades carry no fee output.</li>
     </ul>
     <ul>
-      <li>A hosted app, and selling options you hold back to the market.</li>
+      <li>Selling options you hold back to the market from the app (the library already does).</li>
       <li>More underlyings: any Cardano native token can back a call.</li>
       <li>Market-maker tooling: write and quote series programmatically from the off-chain library.</li>
     </ul>
   </div>
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>11</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>15</span></div>
 </section>
 
 <!-- 12. Team -->
@@ -323,9 +404,10 @@
   <p class="kicker">Team</p>
   <h1 style="font-size:54px">Samuel Chuku · Hirving Labs</h1>
   <p style="max-width:900px">Sworn: fully collateralised options on Cardano. Earn yield on ADA without giving up staking; protect it without trusting an oracle.</p>
+  <a class="live" href="https://sworn-jade.vercel.app/">sworn-jade.vercel.app</a>
   <p class="muted" style="margin-top:40px">Built with IOG's contracts-library and cardano-init, Aiken, MeshJS, Yaci DevKit and Demeter.<br>Prototype, not audited. Test network only.</p>
   <img src="../../web/src/illustrations/sealed.svg" alt="" style="position:absolute; right:80px; bottom:90px; width:240px; height:180px">
-  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>12</span></div>
+  <div class="foot"><span class="brand"><img src="../../web/public/brand/logo-mark.svg" alt="">sworn</span><span>16</span></div>
 </section>
 
 <script>
