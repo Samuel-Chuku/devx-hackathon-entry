@@ -252,6 +252,13 @@ This is a hackathon prototype: **not audited**. What protects funds is the test 
 
 Known limits: one listing per Fill and one Position per Exercise or Close transaction; ADA-collateral calls need `unit_size` above the output's min-ADA (about 2 ADA); every payment output needs its own min-ADA, so tUSD-priced purchases add about 2.7 ADA of output deposits (the app shows it before signing). Rollback is "pause, redeploy, users exit the old version", since exits never pause. Details: [`spec/sworn.md`](spec/sworn.md), design §13–§15.
 
+## What comes next
+
+1. **A security audit** of both validators (`sworn_option`, `sworn_listing`) and the contracts-library integration, by an independent Cardano auditor. Findings get fixed and published before any real funds are involved.
+2. **Mainnet deployment**, once the audit is clear: the same contracts with **USDCx** as the quote asset in place of the test-only tUSD, the 2-of-3 treasury, and conservative limits at launch.
+3. **In the app:** selling options you hold back to the market (the library already does), and a fee waiver below a minimum so small trades carry no fee output.
+4. **More markets:** any Cardano native token can back a call, and market-maker tooling to write and quote series from the off-chain library.
+
 ## Repository layout
 
 ```
