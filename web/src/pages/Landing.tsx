@@ -16,6 +16,7 @@ import { KpiStrip, LoadingNum } from "../ui/display";
 import { Check } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
 import { Ticket } from "../ui/Ticket";
+import { LandingCta, LandingMore } from "./LandingMore";
 
 // The landing page on `/` (components.md §15, §18, §19): the shell without
 // the rail, a hero with a real (example) Payoff ticket, a live ticker of
@@ -237,12 +238,16 @@ export function Landing() {
         </div>
       )}
 
+      <LandingMore Reveal={Reveal} />
+
       <div className="sw-land__section">
         <Reveal>
           <h2>Three ways to use Sworn</h2>
           <ChoiceCards />
         </Reveal>
       </div>
+
+      <LandingCta Reveal={Reveal} />
 
       <footer className="sw-land__foot">
         Sworn: fully collateralised options on Cardano. A prototype on the preprod test network, not audited. tUSD is
