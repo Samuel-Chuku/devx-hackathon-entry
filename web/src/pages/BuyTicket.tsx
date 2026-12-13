@@ -115,11 +115,11 @@ export function BuyTicket({
     ];
   };
 
-  const verb = s.kind === "call" ? "Buy" : "Sell";
+  const verb = s.kind === "call" ? "buy" : "sell";
   const sentence = (
     <>
-      {verb} <b>{amt(sizeAda, "ADA", 0)}</b> for <b>{strikeUsd(s.strikeNum, s.strikeDen)}</b> each any time before{" "}
-      <b>{dayText(s.expiry)}</b>. Costs <b>{amt(premium, asset)}</b>, the most you can lose.
+      The right to {verb} <b>{amt(sizeAda, "ADA", 0)}</b> at <b>{strikeUsd(s.strikeNum, s.strikeDen)}</b> each, until{" "}
+      <b>{dayText(s.expiry)}</b>. It costs <b>{amt(premium, asset)}</b>, the most you can lose.
     </>
   );
 

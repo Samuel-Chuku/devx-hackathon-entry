@@ -176,8 +176,8 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
 
   const sentence = (
     <>
-      Get paid <b>{amt(net, payName)}</b> as your options sell, to {call ? "sell" : "buy"} <b>{amt(size ?? 0n, "ADA", 0)}</b> at{" "}
-      <b>{strike}</b> any time before <b>{dayText(expiryMs)}</b>.
+      You earn <b>{amt(net, payName)}</b> for promising to {call ? "sell" : "buy"} <b>{amt(size ?? 0n, "ADA", 0)}</b> at{" "}
+      <b>{strike}</b> each, until <b>{dayText(expiryMs)}</b>.
     </>
   );
 
@@ -200,7 +200,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
       quoteName={settle.name}
       kind={kind}
       sentence={sentence}
-      heroLabel="You get paid"
+      heroLabel="You earn, as buyers take your options"
       hero={{ value: net, unit: payName }}
       terms={{ strike, expiry: Number.isFinite(expiryMs) ? dayText(expiryMs) : "–", size: amt(size ?? 0n, "ADA", 0) }}
       expiry={{ at: Number.isFinite(expiryMs) ? expiryMs : Date.now(), state: "quote" }}

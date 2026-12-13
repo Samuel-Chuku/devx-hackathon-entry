@@ -22,7 +22,7 @@ export function Ticket(props: {
   status?: { tone: PillTone; text: ReactNode };
   /** The promise, as a sentence with its key numbers in <b>. */
   sentence: ReactNode;
-  heroLabel: "You get paid" | "You pay";
+  heroLabel: "You earn, as buyers take your options" | "You pay";
   hero: { value: bigint; unit: string };
   /** Only true when the premium is read back from a live UTxO (never on a quote). */
   heroLive?: boolean;

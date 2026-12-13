@@ -113,11 +113,11 @@ function ExampleTicket({ price }: { price?: number }) {
       status={{ tone: "neutral", text: "Example" }}
       sentence={
         <>
-          Get paid <b>{amt(ada(net), "ADA")}</b> as your options sell, to sell <b>{amt(ada(size), "ADA", 0)}</b> at{" "}
-          <b>{usd(K)}</b> any time before <b>{dayText(expiry)}</b>.
+          You earn <b>{amt(ada(net), "ADA")}</b> for promising to sell <b>{amt(ada(size), "ADA", 0)}</b> at{" "}
+          <b>{usd(K)}</b> each, until <b>{dayText(expiry)}</b>.
         </>
       }
-      heroLabel="You get paid"
+      heroLabel="You earn, as buyers take your options"
       hero={{ value: ada(net), unit: "ADA" }}
       terms={{ strike: usd(K), expiry: dayText(expiry), size: amt(ada(size), "ADA", 0) }}
       expiry={{ at: expiry, state: "quote" }}
