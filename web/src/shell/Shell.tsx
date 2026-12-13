@@ -270,8 +270,39 @@ function WalletPill({
       </button>
       {picker && (
         <div className="sw-pop" role="menu" aria-label="Wallet">
-          <div className="sw-pop__note">
-            {DOLLARS.map((d) => amt(balances.get(d.unit) ?? 0n, d.name)).join(" · ")} · {walletName}
+          <div className="sw-bal" role="group" aria-label="Balances">
+            <div className="sw-bal__head">
+              <span>Balances</span>
+              <span>{walletName}</span>
+            </div>
+            {[{ unit: "lovelace", name: "ADA", get: ADA_FAUCET }, ...DOLLARS].map((d) => {
+              const n = balances.get(d.unit) ?? 0n;
+              return (
+                <div className="sw-bal__row" key={d.unit}>
+                  <span className="sw-bal__name">{d.name}</span>
+                  <span className="sw-bal__val">
+                    {amt(n, "").trim()}
+                    {n === 0n &&
+                      (d.get ? (
+                        <a className="sw-bal__get" href={d.get} target="_blank" rel="noreferrer">
+                          Get <ArrowUpRight size={12} />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="sw-bal__get"
+                          onClick={() => {
+                            setPicker(false);
+                            onFaucet();
+                          }}
+                        >
+                          Get
+                        </button>
+                      ))}
+                  </span>
+                </div>
+              );
+            })}
           </div>
           <button
             type="button"
