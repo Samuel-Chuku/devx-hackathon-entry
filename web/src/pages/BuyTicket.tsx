@@ -15,6 +15,7 @@ import { liveState, useMinute } from "../ui/display";
 import { Clock, Wallet } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { Ticket } from "../ui/Ticket";
+import { PriceNow } from "../ui/PriceNow";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -155,6 +156,7 @@ export function BuyTicket({
       inputsLocked={locked}
       inputs={
         <div>
+          <PriceNow compact />
           <Stepper label={`Options to buy, of ${l.units}`} value={units} onChange={setUnits} min={1n} max={l.units} />
           <div className="sw-hint">
             {amt(l.listing.pricePerUnit, asset)} each · {seriesLabel(s)}

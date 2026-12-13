@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
+import { PriceNow } from "../ui/PriceNow";
 
 // The landing's case for Sworn, below the live numbers: why it fits DeFi,
 // how it compares with margin-based options, who it is for, how a promise
@@ -91,6 +92,25 @@ const WHO: { icon: ReactNode; title: string; body: string; cta: string; href: st
   },
 ];
 
+const PRICING: { title: string; body: string }[] = [
+  {
+    title: "Writers set the terms",
+    body: "Each writer picks the strike, the expiry and the premium. Price too high and nobody buys, so writers compete like sellers in any market.",
+  },
+  {
+    title: "Buyers judge the price",
+    body: "Before buying you see the payoff chart, the breakeven and the most you can lose, next to today's ADA price.",
+  },
+  {
+    title: "Exercise swaps at the strike",
+    body: "The contract checks only that the right amounts move before the expiry, which it reads from the chain's own clock. It never asks what ADA is worth.",
+  },
+  {
+    title: "Self-interest brings in the market",
+    body: "A call holder exercises only when ADA is worth more than the strike; otherwise buying ADA elsewhere is cheaper. No feed to manipulate, nothing to go stale.",
+  },
+];
+
 const STEPS: { art: "earn" | "market" | "exercise"; title: string; body: string }[] = [
   {
     art: "earn",
@@ -154,6 +174,36 @@ export function LandingMore({ Reveal }: { Reveal: (p: { children: ReactNode }) =
                 </span>
               </div>
             ))}
+          </div>
+        </Reveal>
+      </div>
+
+      <div className="sw-land__section">
+        <Reveal>
+          <h2>How prices work, with no oracle</h2>
+          <p className="sw-land__lead">
+            Nothing in Sworn needs to know what ADA is worth. People set every price; the contract only checks amounts and
+            dates.
+          </p>
+          <div className="sw-pricing">
+            <ol className="sw-pricing__list">
+              {PRICING.map((p, i) => (
+                <li key={p.title}>
+                  <span className="sw-pricing__n">{i + 1}</span>
+                  <div>
+                    <h3>{p.title}</h3>
+                    <p>{p.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <aside className="sw-pricing__ref">
+              <PriceNow />
+              <p>
+                The app shows this live price beside every strike you pick and every option you buy, so you decide with the
+                market in view. It is a reference from CoinGecko: no contract ever reads it.
+              </p>
+            </aside>
           </div>
         </Reveal>
       </div>

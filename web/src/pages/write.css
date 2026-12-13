@@ -32,3 +32,5 @@
   .sw-wform .sw-chips--grid .sw-chip { font-size: 13px; }
   .sw-wform .sw-chips--grid .sw-chip:last-child { grid-column: 1 / -1; flex-direction: row; gap: var(--sw-2); }
 }
+.sw-wform__row--price { padding-bottom: 0; }
+.sw-wform__row--price + .sw-wform__row { border-top: 0; }

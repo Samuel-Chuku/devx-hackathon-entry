@@ -1,27 +1,37 @@
 import { useEffect, useState } from "react";
 
-// The ADA/USD reference price for the payoff chart's "Now" marker and the
-// strike suggestions. It is display only: Sworn itself uses no oracle, and no
-// transaction ever reads this. One public request, no user data, 10 s budget;
-// when it fails the chart hides the marker and the strikes use a fixed list.
+// The ADA/USD reference price: the "ADA now" line on the write and buy
+// tickets, the payoff chart's "Now" marker and the strike suggestions. It is
+// display only: Sworn itself uses no oracle, and no transaction ever reads
+// this. One public request a minute while a page shows it, no user data, a
+// 10 s budget; when it fails the last price stays, marked with its age.
 
-const URL = "https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=usd";
-let cached: { at: number; price: number } | undefined;
-let inflight: Promise<number | undefined> | undefined;
+const URL =
+  "https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true";
+const EVERY_MS = 60_000;
 
-async function fetchPrice(): Promise<number | undefined> {
-  if (cached && Date.now() - cached.at < 5 * 60_000) return cached.price;
+export type AdaQuote = { price: number; change24h?: number; at: number };
+
+let cached: AdaQuote | undefined;
+let fetchedAt = 0;
+let inflight: Promise<AdaQuote | undefined> | undefined;
+
+async function fetchQuote(): Promise<AdaQuote | undefined> {
+  if (cached && Date.now() - fetchedAt < EVERY_MS - 1000) return cached;
   inflight ??= (async () => {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 10_000);
     try {
       const r = await fetch(URL, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
-      const j = (await r.json()) as { cardano?: { usd?: number } };
-      const p = j.cardano?.usd;
-      if (typeof p === "number" && p > 0) cached = { at: Date.now(), price: p };
-      return cached?.price;
+      const j = (await r.json()) as { cardano?: { usd?: number; usd_24h_change?: number; last_updated_at?: number } };
+      const c = j.cardano;
+      if (typeof c?.usd === "number" && c.usd > 0) {
+        cached = { price: c.usd, change24h: c.usd_24h_change, at: (c.last_updated_at ?? Date.now() / 1000) * 1000 };
+        fetchedAt = Date.now();
+      }
+      return cached;
     } catch {
-      return cached?.price;
+      return cached;
     } finally {
       clearTimeout(t);
       inflight = undefined;
@@ -30,15 +40,23 @@ async function fetchPrice(): Promise<number | undefined> {
   return inflight;
 }
 
-/** ADA price in USD, or undefined while loading or when unavailable. */
-export function useAdaPrice(): number | undefined {
-  const [p, setP] = useState(cached?.price);
+/** The live ADA quote, refreshed every minute; undefined while loading or when never available. */
+export function useAdaQuote(): AdaQuote | undefined {
+  const [q, setQ] = useState(cached);
   useEffect(() => {
     let live = true;
-    void fetchPrice().then((v) => live && setP(v));
+    const tick = () => void fetchQuote().then((v) => live && setQ(v));
+    tick();
+    const id = setInterval(tick, EVERY_MS);
     return () => {
       live = false;
+      clearInterval(id);
     };
   }, []);
-  return p;
+  return q;
+}
+
+/** ADA price in USD, or undefined while loading or when unavailable. */
+export function useAdaPrice(): number | undefined {
+  return useAdaQuote()?.price;
 }

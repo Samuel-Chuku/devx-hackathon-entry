@@ -13,6 +13,7 @@ import { useShell } from "../shell/Shell";
 import { AmountInput, Button, Chips } from "../ui/controls";
 import { BadgeDollarSign, Check, Wallet } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
+import { PriceNow } from "../ui/PriceNow";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -239,6 +240,9 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
 
           <div className="sw-wform" role="group" aria-label="Your terms">
             <div className="sw-wform__title">Your terms</div>
+            <div className="sw-wform__row sw-wform__row--price">
+              <PriceNow />
+            </div>
 
             <div className="sw-wform__row">
               <span className="sw-wform__label">Strike, in tUSD per ADA</span>
