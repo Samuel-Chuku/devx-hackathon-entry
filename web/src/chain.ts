@@ -42,21 +42,50 @@ export class ProviderUnavailable extends Error {
   }
 }
 
-/** Run a provider read with the 10 s budget; failures become ProviderUnavailable. */
+// Reads go to Demeter at most MAX_READS at a time: a page asks for a lot at
+// once (positions, listings, each option's history, transaction times), and a
+// burst past the key's rate limit gets some requests turned away.
+const MAX_READS = 6;
+let active = 0;
+const waiting: (() => void)[] = [];
+async function slot(): Promise<void> {
+  if (active >= MAX_READS) await new Promise<void>((r) => waiting.push(r));
+  active++;
+}
+function release() {
+  active--;
+  waiting.shift()?.();
+}
+
+/** Attempts per read; between them a short pause (0.6 s, then 1.2 s). */
+const ATTEMPTS = 3;
+
+/**
+ * Run a provider read: queued behind at most MAX_READS others, 10 s per
+ * attempt, retried on any failure (a timeout, a rate limit, a dropped
+ * connection). Only when every attempt fails is it ProviderUnavailable.
+ */
 export async function read<T>(f: () => Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      f(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new ProviderUnavailable()), TIMEOUT_MS);
-      }),
-    ]);
-  } catch (e) {
-    throw e instanceof ProviderUnavailable ? e : new ProviderUnavailable(e);
-  } finally {
-    clearTimeout(timer);
+  let last: unknown;
+  for (let i = 0; i < ATTEMPTS; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 600 * 2 ** (i - 1)));
+    await slot();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        f(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new ProviderUnavailable()), TIMEOUT_MS);
+        }),
+      ]);
+    } catch (e) {
+      last = e;
+    } finally {
+      clearTimeout(timer);
+      release();
+    }
   }
+  throw last instanceof ProviderUnavailable ? last : new ProviderUnavailable(last);
 }
 
 /** A contract bound to a wallet, or read-only (browsing before connecting). */

@@ -2,6 +2,8 @@
 
 **Options on Cardano that cannot default, need no oracle and never liquidate.**
 
+**Try it live on preprod: [sworn-jade.vercel.app](https://sworn-jade.vercel.app/)** · [How to test in 5 minutes](#how-to-test-in-5-minutes)
+
 ## The problem
 
 Most ADA sits staking and does nothing else. A holder who wants more from it today has to move it into a lending pool or a liquidity pool and take on price or liquidation risk there. A holder who wants to insure against a fall has no simple way to buy that protection on Cardano.
@@ -25,7 +27,7 @@ Everything runs on Cardano **preprod** with test money: test ADA from the Cardan
 
 1. **Wallet.** Install [Eternl](https://eternl.io) or [Lace](https://www.lace.io) and switch it to the **Preprod** network. Writing needs an address with a stake key, which both give you by default.
 2. **Test ADA.** Get some from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (choose Preprod, paste your address). 100 tADA is plenty.
-3. **Open Sworn** at SITE_LINK. A short tour points at each button and says what it does (replay it from **Take the tour** in the sidebar). Connect your wallet.
+3. **Open Sworn** at [sworn-jade.vercel.app](https://sworn-jade.vercel.app/). A short tour points at each button and says what it does (replay it from **Take the tour** in the sidebar). Connect your wallet.
 4. **Test dollars.** Press **Get test dollars** in the sidebar: 1,000 tUSD in one transaction.
 5. **Try the three flows.** Each one shows its full cost before you sign, then a progress bar until it confirms (usually 20–40 s).
    - **Earn**: write a covered call (say 40 ADA, strike from the chips, 1 day) and press **Lock & list**. Open the transaction on Cardanoscan: the locked ADA sits at an address carrying **your own stake key**, so it keeps staking.
