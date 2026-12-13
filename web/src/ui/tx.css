@@ -16,3 +16,21 @@
 .sw-txr--done .sw-txr__row { align-items: center; }
 .sw-txr--failed { border: 1.5px solid var(--sw-down); }
 .sw-txr--failed .sw-txr__row > svg { color: var(--sw-down); }
+
+/* Pending: a thin bar with a sliding ink segment, and a running count of seconds. */
+.sw-txr__elapsed { color: var(--sw-ink-3); font-variant-numeric: tabular-nums; }
+.sw-txr__bar { position: relative; height: 2px; margin-top: var(--sw-3); border-radius: var(--sw-r-pill); background: var(--sw-line); overflow: hidden; }
+.sw-txr__bar::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: var(--sw-r-pill);
+  background: var(--sw-ink); animation: sw-indet 1.4s var(--sw-ease) infinite;
+}
+@keyframes sw-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* Done: fades up in place, then a bar along the bottom runs down and the message clears. Hover pauses it. */
+.sw-txr--done { animation: sw-txr-in var(--sw-mid) var(--sw-ease); }
+@keyframes sw-txr-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.sw-txr--metered { position: relative; overflow: hidden; }
+.sw-txr__meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sw-line); }
+.sw-txr__meterfill { height: 100%; width: 100%; background: var(--sw-ink-3); transform-origin: left; animation: sw-meter linear forwards; }
+.sw-txr--metered:hover .sw-txr__meterfill, .sw-txr--metered:focus-within .sw-txr__meterfill { animation-play-state: paused; }
+@keyframes sw-meter { from { transform: scaleX(1); } to { transform: scaleX(0); } }

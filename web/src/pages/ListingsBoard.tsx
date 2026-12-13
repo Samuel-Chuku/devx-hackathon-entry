@@ -10,7 +10,7 @@ import { groupListings, type KindFilter, listingKey, type MarketListing } from "
 export { groupListings, listingKey } from "../market";
 export type { KindFilter };
 import { Button, FilterPills, SearchField } from "../ui/controls";
-import { Check, Copy, Search } from "../ui/icons";
+import { Check, ChevronRight, Copy, Search } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { LoadingRows, TableCard } from "../ui/Table";
 
@@ -135,7 +135,13 @@ export function ListingsBoard({
                       <td className="sw-num">{amt(l.listing.pricePerUnit * l.units, asset)}</td>
                       <td className="sw-act">
                         <Button size="sm" variant={isSel ? "ink" : "white"} onClick={() => onSelect(l)} aria-pressed={isSel}>
-                          {isSel ? "In ticket" : "Buy"}
+                          {isSel ? (
+                            <>
+                              In ticket <ChevronRight size={16} />
+                            </>
+                          ) : (
+                            "Buy"
+                          )}
                         </Button>
                       </td>
                     </tr>

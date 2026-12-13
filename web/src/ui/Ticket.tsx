@@ -35,6 +35,8 @@ export function Ticket(props: {
   action?: ReactNode;
   /** "Example" etc. for a non-interactive ticket. */
   label?: string;
+  /** Where this ticket comes from (Market: the selected listing), under the header. */
+  source?: ReactNode;
 }) {
   return (
     <section className="sw-ticket" aria-label={props.label ?? "Payoff ticket"}>
@@ -44,6 +46,8 @@ export function Ticket(props: {
           <span className="sw-ticket__pair">ADA / tUSD</span>
           {props.status && <Pill tone={props.status.tone}>{props.status.text}</Pill>}
         </div>
+
+        {props.source && <div className="sw-ticket__source">{props.source}</div>}
 
         <p className="sw-ticket__sentence">{props.sentence}</p>
 

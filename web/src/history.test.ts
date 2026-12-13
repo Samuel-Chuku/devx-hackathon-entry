@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { listingData, paymentKeyHashOf, positionData, scriptAddressOf, type Series } from "sworn-off-chain";
 
 import { QUOTE } from "./chain";
-import { type BfUtxos, eventsFrom, type HistTx, premiumFrom } from "./history";
+import { activityFrom, type BfUtxos, eventsFrom, type HistTx, premiumFrom } from "./history";
 
 // Portfolio's history (premium earned; exercised, closed, reclaimed) is read
 // from Blockfrost-shaped transactions. These are built with the real datum
@@ -42,44 +42,58 @@ const tx = (u: Omit<BfUtxos, "hash">, time = Number(EXPIRY) - 86_400_000, hash =
 const tag = "d8799f582000000000000000000000000000000000000000000000000000000000000000000000ff";
 
 describe("premiumFrom: what buyers paid this wallet", () => {
+  const myListing = serializeData(
+    listingData({ seller: MY_PKH, sellerPayout: ME, option: POLICY + "00", priceAsset: "lovelace", pricePerUnit: 1n }),
+  );
   it("counts the datum-tagged payment of a Fill, net of nothing else", () => {
     const t = tx({
-      inputs: [input(LISTING_ADDR, ada(2_000_000)), input(OTHER, ada(50_000_000))],
+      inputs: [input(LISTING_ADDR, ada(2_000_000), myListing), input(OTHER, ada(50_000_000))],
       outputs: [output(LISTING_ADDR, ada(2_000_000)), output(ME, ada(9_000_000), tag), output(OTHER, ada(40_000_000))],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR)).toEqual({ ada: 9_000_000n, tusd: 0n });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 9_000_000n, tusd: 0n });
   });
 
   it("takes the listing's returned deposit back off when the listing sells out", () => {
     const t = tx({
-      inputs: [input(LISTING_ADDR, ada(2_000_000)), input(OTHER, ada(50_000_000))],
+      inputs: [input(LISTING_ADDR, ada(2_000_000), myListing), input(OTHER, ada(50_000_000))],
       outputs: [output(ME, ada(4_500_000 + 2_000_000), tag), output(OTHER, ada(44_000_000))],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR).ada).toBe(4_500_000n);
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH).ada).toBe(4_500_000n);
   });
 
   it("counts tUSD premiums separately", () => {
     const t = tx({
-      inputs: [input(LISTING_ADDR, ada(2_000_000)), input(OTHER, ada(50_000_000))],
+      inputs: [input(LISTING_ADDR, ada(2_000_000), myListing), input(OTHER, ada(50_000_000))],
       outputs: [
         output(LISTING_ADDR, ada(2_000_000)),
         output(ME, [{ unit: "lovelace", quantity: "1200000" }, { unit: QUOTE, quantity: "18000000" }], tag),
       ],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR)).toEqual({ ada: 1_200_000n, tusd: 18_000_000n });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 1_200_000n, tusd: 18_000_000n });
+  });
+
+  it("does not count the protocol fee: a tagged payment from someone else's listing", () => {
+    const theirs = serializeData(
+      listingData({ seller: OTHER_PKH, sellerPayout: OTHER, option: POLICY + "00", priceAsset: "lovelace", pricePerUnit: 1n }),
+    );
+    const t = tx({
+      inputs: [input(LISTING_ADDR, ada(2_000_000), theirs), input(OTHER, ada(50_000_000))],
+      outputs: [output(LISTING_ADDR, ada(2_000_000)), output(OTHER, ada(9_000_000), tag), output(ME, ada(1_000_000), tag)],
+    });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, tusd: 0n });
   });
 
   it("ignores change (no datum), transactions without a listing, and reference inputs", () => {
     const change = tx({
-      inputs: [input(LISTING_ADDR, ada(2_000_000)), input(ME, ada(50_000_000))],
+      inputs: [input(LISTING_ADDR, ada(2_000_000), myListing), input(ME, ada(50_000_000))],
       outputs: [output(OTHER, ada(9_000_000), tag), output(ME, ada(40_000_000))],
     });
     const noListing = tx({ inputs: [input(OTHER)], outputs: [output(ME, ada(9_000_000), tag)] });
     const referenced = tx({
-      inputs: [input(LISTING_ADDR, ada(2_000_000), null, { reference: true }), input(OTHER)],
+      inputs: [input(LISTING_ADDR, ada(2_000_000), myListing, { reference: true }), input(OTHER)],
       outputs: [output(ME, ada(9_000_000), tag)],
     });
-    expect(premiumFrom([change, noListing, referenced], mine, LISTING_ADDR)).toEqual({ ada: 0n, tusd: 0n });
+    expect(premiumFrom([change, noListing, referenced], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, tusd: 0n });
   });
 });
 
@@ -146,5 +160,87 @@ describe("eventsFrom: exercised, closed and reclaimed", () => {
     const l = serializeData(listingData({ seller: MY_PKH, sellerPayout: ME, option: POLICY + "00", priceAsset: "lovelace", pricePerUnit: 1n }));
     const t = tx({ inputs: [input(OPTION_ADDR, ada(2_000_000), l), input(OTHER)], outputs: [output(OTHER)] });
     expect(eventsFrom([t], mine, MY_PKH, POLICY)).toEqual([]);
+  });
+});
+
+describe("activityFrom: every transaction in plain words", () => {
+  const OPT = POLICY + "aa".repeat(28); // one option series' token
+  const opts = (n: number, lovelace = 2_000_000) => [{ unit: "lovelace", quantity: String(lovelace) }, { unit: OPT, quantity: String(n) }];
+  const listing = (seller: string, payout: string) =>
+    serializeData(listingData({ seller, sellerPayout: payout, option: OPT, priceAsset: "lovelace", pricePerUnit: 5_000_000n }));
+  const act = (t: HistTx) => activityFrom([t], mine, MY_PKH, POLICY, LISTING_ADDR)[0]!;
+
+  it("write and list: a new Position of mine, funded by me", () => {
+    const t = tx({
+      inputs: [input(ME, ada(200_000_000))],
+      outputs: [
+        output(OPTION_ADDR, ada(100_000_000), posDatum(call, MY_PKH, ME, 5n)),
+        output(LISTING_ADDR, opts(5), listing(MY_PKH, ME)),
+        output(ME, ada(97_000_000)),
+      ],
+    });
+    expect(act(t)).toMatchObject({ kind: "wrote", units: 5n, ada: -103_000_000n, options: 0n });
+  });
+
+  it("buying from someone else's listing: options arrive, ADA leaves", () => {
+    const t = tx({
+      inputs: [input(LISTING_ADDR, opts(3), listing(OTHER_PKH, OTHER)), input(ME, ada(50_000_000))],
+      outputs: [
+        output(LISTING_ADDR, opts(1)),
+        output(OTHER, ada(9_000_000), tag),
+        output(ME, [{ unit: "lovelace", quantity: "38000000" }, { unit: OPT, quantity: "2" }]),
+      ],
+    });
+    expect(act(t)).toMatchObject({ kind: "bought", units: 2n, ada: -12_000_000n, options: 2n });
+  });
+
+  it("selling: a buyer paid my listing, I signed nothing", () => {
+    const t = tx({
+      inputs: [input(LISTING_ADDR, opts(3), listing(MY_PKH, ME)), input(OTHER, ada(50_000_000))],
+      outputs: [output(LISTING_ADDR, opts(1)), output(ME, ada(9_000_000), tag), output(OTHER, ada(38_000_000))],
+    });
+    expect(act(t)).toMatchObject({ kind: "sold", units: 2n, ada: 9_000_000n });
+  });
+
+  it("cancelling my listing: the options come back", () => {
+    const t = tx({
+      inputs: [input(LISTING_ADDR, opts(3), listing(MY_PKH, ME)), input(ME, ada(5_000_000))],
+      outputs: [output(ME, [{ unit: "lovelace", quantity: "6800000" }, { unit: OPT, quantity: "3" }])],
+    });
+    expect(act(t)).toMatchObject({ kind: "cancelled", units: 3n, options: 3n });
+  });
+
+  it("exercising someone else's options is 'exercised'; theirs on mine is 'exercised-yours'", () => {
+    const mineEx = tx({
+      inputs: [input(OPTION_ADDR, ada(2_000_000), posDatum(put, OTHER_PKH, OTHER, 4n)), input(ME, ada(30_000_000))],
+      outputs: [output(OPTION_ADDR, ada(2_000_000), posDatum(put, OTHER_PKH, OTHER, 2n)), output(ME)],
+    });
+    const theirs = tx({
+      inputs: [input(OPTION_ADDR, ada(40_000_000), posDatum(call, MY_PKH, ME, 4n)), input(OTHER, ada(30_000_000))],
+      outputs: [output(OPTION_ADDR, ada(30_000_000), posDatum(call, MY_PKH, ME, 3n)), output(OTHER)],
+    });
+    expect(act(mineEx)).toMatchObject({ kind: "exercised", units: 2n });
+    expect(act(theirs)).toMatchObject({ kind: "exercised-yours", units: 1n });
+  });
+
+  it("a tagged payment from someone else's listing is the protocol fee, not a sale", () => {
+    const t = tx({
+      inputs: [input(LISTING_ADDR, opts(3), listing(OTHER_PKH, OTHER)), input(OTHER, ada(50_000_000))],
+      outputs: [output(LISTING_ADDR, opts(1)), output(OTHER, ada(9_000_000), tag), output(ME, ada(1_000_000), tag)],
+    });
+    expect(act(t)).toMatchObject({ kind: "fee", units: 2n, ada: 1_000_000n });
+  });
+
+  it("test dollars: tUSD arrives and no script is involved", () => {
+    const t = tx({
+      inputs: [input(ME, ada(10_000_000))],
+      outputs: [output(ME, [{ unit: "lovelace", quantity: "9800000" }, { unit: QUOTE, quantity: "1000000000" }])],
+    });
+    expect(act(t)).toMatchObject({ kind: "faucet", tusd: 1_000_000_000n, ada: -200_000n });
+  });
+
+  it("anything else is 'other', with the wallet's change still shown", () => {
+    const t = tx({ inputs: [input(ME, ada(10_000_000))], outputs: [output(OTHER, ada(4_000_000)), output(ME, ada(5_800_000))] });
+    expect(act(t)).toMatchObject({ kind: "other", ada: -4_200_000n });
   });
 });

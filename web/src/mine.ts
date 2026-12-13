@@ -75,7 +75,7 @@ export function useMine(market: Market): Mine | undefined {
       putsCoverAda += n * s.unitSize;
     }
   }
-  const earned = txs ? premiumFrom(txs, addresses, contract.listingAddress()) : { ada: 0n, tusd: 0n };
+  const earned = txs ? premiumFrom(txs, addresses, contract.listingAddress(), me) : { ada: 0n, tusd: 0n };
   return {
     loading: market.loading || held === undefined || txs === undefined,
     me,

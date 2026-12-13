@@ -14,6 +14,7 @@ import {
   Copy,
   ExternalLink,
   HandCoins,
+  History,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -36,6 +37,7 @@ export const PAGES = [
   { id: "protect", title: "Protect", Icon: Umbrella },
   { id: "market", title: "Market", Icon: ChartCandlestick },
   { id: "portfolio", title: "Portfolio", Icon: ChartPie },
+  { id: "activity", title: "Activity", Icon: History },
 ] as const;
 export type PageId = (typeof PAGES)[number]["id"];
 

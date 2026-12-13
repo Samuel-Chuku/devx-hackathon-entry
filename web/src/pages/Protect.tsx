@@ -1,6 +1,7 @@
 import "./pages.css";
 
 import { useMemo, useState } from "react";
+import { paymentKeyHashOf } from "sworn-off-chain";
 
 import { QUOTE } from "../chain";
 import { amt, usd } from "../format";
@@ -38,7 +39,9 @@ export function Protect() {
   const now = BigInt(Date.now());
 
   const puts = useMemo(() => groupListings(market.listings, now, "put").flat(), [market.listings]); // eslint-disable-line react-hooks/exhaustive-deps
-  const current = puts.find((l) => listingKey(l) === selected) ?? puts[0];
+  // By default the cheapest put that is not the wallet's own.
+  const me = address ? paymentKeyHashOf(address) : undefined;
+  const current = puts.find((l) => listingKey(l) === selected) ?? puts.find((l) => l.listing.seller !== me) ?? puts[0];
   const kpis = useMemo(() => {
     const live = market.positions.filter((p) => p.position.series.kind === "put" && p.position.series.expiry > now);
     const lockedTusd = live.reduce(

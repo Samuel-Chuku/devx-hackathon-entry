@@ -17,6 +17,7 @@ import {
   ExternalLink as L_ExternalLink,
   Filter as L_Filter,
   HandCoins as L_HandCoins,
+  History as L_History,
   Info as L_Info,
   Moon as L_Moon,
   PanelLeftClose as L_PanelLeftClose,
@@ -56,6 +57,8 @@ export const ExternalLink = wrap(L_ExternalLink);
 export const Filter = wrap(L_Filter);
 /** Earn */
 export const HandCoins = wrap(L_HandCoins);
+/** Activity */
+export const History = wrap(L_History);
 export const Info = wrap(L_Info);
 export const Moon = wrap(L_Moon);
 /** Rail toggle */

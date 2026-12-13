@@ -1,7 +1,7 @@
 import "./tx.css";
 
 import type { BuiltTx } from "@meshsdk/core";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { explorer, QUOTE, waitConfirmed } from "../chain";
 import { builtDelta } from "../cost";
@@ -32,9 +32,9 @@ type Phase =
   | { kind: "idle" }
   | { kind: "building" }
   | { kind: "review"; built: BuiltTx; epoch: number }
-  | { kind: "signing" }
-  | { kind: "submitting" }
-  | { kind: "waiting"; txHash: string }
+  | { kind: "signing"; since: number }
+  | { kind: "submitting"; since: number }
+  | { kind: "waiting"; txHash: string; since: number }
   | { kind: "done"; txHash: string; text: ReactNode }
   | { kind: "failed"; message: string; txHash?: string };
 
@@ -77,15 +77,16 @@ export function useTx(props: TxProps) {
   };
 
   const sign = async (b: BuiltTx) => {
-    set({ kind: "signing" });
+    const since = Date.now();
+    set({ kind: "signing", since });
     begin(props.label);
     let submitted = false;
     try {
       await b.sign();
-      set({ kind: "submitting" });
+      set({ kind: "submitting", since });
       await b.submit();
       submitted = true;
-      set({ kind: "waiting", txHash: b.txHash });
+      set({ kind: "waiting", txHash: b.txHash, since });
       await waitConfirmed(b.txHash);
       await refresh();
       settle();
@@ -159,15 +160,27 @@ export function useTx(props: TxProps) {
         {stale && <div className="sw-tx__caption">Your wallet changed since this review was built.</div>}
       </div>
     );
-  } else if (phase.kind === "waiting") {
+  } else if (phase.kind === "signing" || phase.kind === "submitting" || phase.kind === "waiting") {
+    // Something is happening: a sliding bar and a running count of seconds,
+    // so the page never looks stuck.
     region = (
-      <Region kind="pending" txHash={phase.txHash}>
-        Confirming on preprod… usually 20–40s.
+      <Region kind="pending" txHash={phase.kind === "waiting" ? phase.txHash : undefined} busySince={phase.since}>
+        {phase.kind === "signing"
+          ? "Waiting for your wallet to sign…"
+          : phase.kind === "submitting"
+            ? "Submitting to preprod…"
+            : "Confirming on preprod… usually 20–40s."}
       </Region>
     );
   } else if (phase.kind === "done") {
     region = (
-      <Region kind="done" txHash={phase.txHash} art={props.doneArt ?? "sealed"} onClose={() => set({ kind: "idle" })}>
+      <Region
+        kind="done"
+        txHash={phase.txHash}
+        art={props.doneArt ?? "sealed"}
+        onClose={() => set({ kind: "idle" })}
+        meterMs={DONE_MS}
+      >
         {phase.text}
       </Region>
     );
@@ -199,21 +212,48 @@ export function TxAction(props: TxProps & { caption?: ReactNode }) {
   );
 }
 
+/** How long a success message stays before it clears itself (hover pauses it). */
+export const DONE_MS = 12_000;
+
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** Seconds since `since`, updated every second. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="sw-txr__elapsed">{Math.max(0, Math.floor((now - since) / 1000))}s</span>;
+}
+
 function Region({
   kind,
   txHash,
   art,
   onClose,
+  busySince,
+  meterMs,
   children,
 }: {
   kind: "pending" | "done" | "failed";
   txHash?: string;
   art?: "sealed" | "exercise" | "none";
   onClose?: () => void;
+  /** Pending: when it started, for the running seconds. */
+  busySince?: number;
+  /** Done: clear after this long; a bar along the bottom runs down meanwhile. */
+  meterMs?: number;
   children: ReactNode;
 }) {
+  // With motion reduced the meter bar does not move, so a plain timer clears it.
+  useEffect(() => {
+    if (!meterMs || !onClose || !reducedMotion()) return;
+    const t = setTimeout(onClose, meterMs);
+    return () => clearTimeout(t);
+  }, [meterMs, onClose]);
   return (
-    <div className={`sw-txr sw-txr--${kind}`} role="status" aria-live="polite">
+    <div className={`sw-txr sw-txr--${kind}${meterMs ? " sw-txr--metered" : ""}`} role="status" aria-live="polite">
       <div className="sw-txr__row">
         {kind === "done" && art && art !== "none" ? (
           <Illustration name={art} width={96} height={72} />
@@ -226,20 +266,38 @@ function Region({
         )}
         <div className="sw-txr__body">
           {children}
-          <div className="sw-txr__links">
-            {txHash && (
-              <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(txHash)} target="_blank" rel="noreferrer">
-                View tx <ArrowUpRight size={14} />
-              </a>
-            )}
-            {onClose && (
-              <button type="button" className="sw-btn sw-btn--ghost sw-btn--sm" onClick={onClose}>
-                Dismiss
-              </button>
-            )}
-          </div>
+          {busySince !== undefined && (
+            <>
+              {" "}
+              <Elapsed since={busySince} />
+            </>
+          )}
+          {(txHash || onClose) && (
+            <div className="sw-txr__links">
+              {txHash && (
+                <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(txHash)} target="_blank" rel="noreferrer">
+                  View tx <ArrowUpRight size={14} />
+                </a>
+              )}
+              {onClose && (
+                <button type="button" className="sw-btn sw-btn--ghost sw-btn--sm" onClick={onClose}>
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+      {busySince !== undefined && <div className="sw-txr__bar" aria-hidden="true" />}
+      {meterMs && (
+        <div className="sw-txr__meter" aria-hidden="true">
+          <div
+            className="sw-txr__meterfill"
+            style={{ animationDuration: `${meterMs}ms` }}
+            onAnimationEnd={() => onClose?.()}
+          />
+        </div>
+      )}
     </div>
   );
 }

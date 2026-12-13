@@ -19,3 +19,7 @@
 .sw-steps__b { margin-top: var(--sw-1); font: var(--sw-w-reg) var(--sw-t-body)/1.5 var(--sw-font); color: var(--sw-ink-2); }
 
 .sw-twofields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sw-3); }
+
+/* Activity rows: pill, then what happened over the series it concerned */
+.sw-activity { display: flex; align-items: center; gap: var(--sw-3); }
+.sw-activity__text { font-weight: var(--sw-w-bold); }

@@ -64,3 +64,12 @@
 
 /* The chart must be allowed to shrink below its last measured width. */
 .sw-payoff { min-width: 0; overflow: hidden; }
+
+/* Which listing this ticket is for: matches the selected row (ink edge) in the table. */
+.sw-ticket__source {
+  display: flex; align-items: center; gap: var(--sw-2); margin-top: calc(-1 * var(--sw-2));
+  padding: var(--sw-2) var(--sw-3); border-radius: var(--sw-r-sm); border-left: 4px solid var(--sw-ink);
+  background: var(--sw-surface-2); font: var(--sw-w-reg) var(--sw-t-small)/1.3 var(--sw-font); color: var(--sw-ink-2);
+}
+.sw-ticket__source b { color: var(--sw-ink); font-weight: var(--sw-w-bold); }
+.sw-ticket__source .sw-mono { color: var(--sw-ink); }

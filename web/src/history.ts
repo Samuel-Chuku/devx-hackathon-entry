@@ -1,6 +1,6 @@
 import { deserializeAddress } from "@meshsdk/core";
 import { useEffect, useState } from "react";
-import { collateral, decodePosition, type Series, type Unit } from "sworn-off-chain";
+import { collateral, decodeListing, decodePosition, type Series, type Unit } from "sworn-off-chain";
 
 import { NETWORK_ID, provider, QUOTE, read } from "./chain";
 
@@ -55,17 +55,29 @@ const scriptOf = (address: string): string | undefined => {
   }
 };
 
+/** The seller of a listing input, from its datum. */
+function sellerOf(i: BfIn): string | undefined {
+  try {
+    return i.inline_datum ? decodeListing(i.inline_datum, NETWORK_ID).seller : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Premium paid to `mine` by Fills: a Fill spends a listing and pays the seller
- * with an output tagged by an inline datum. When it sells a listing out, that
- * output also hands back the listing's deposit, which is taken off again.
+ * Premium paid to this wallet by Fills of its own listings: a Fill spends a
+ * listing and pays the seller with an output tagged by an inline datum. The
+ * protocol fee is tagged the same way, so a payment only counts when the
+ * listing is this wallet's (`me`): the fee address must not see fees as
+ * premium. When a Fill sells a listing out, the seller's output also hands
+ * back the listing's deposit, which is taken off again.
  */
-export function premiumFrom(txs: HistTx[], mine: Set<string>, listingAddress: string) {
+export function premiumFrom(txs: HistTx[], mine: Set<string>, listingAddress: string, me: string) {
   let ada = 0n;
   let tusd = 0n;
   for (const { utxos: u } of txs) {
     const listIn = spent(u).filter((i) => i.address === listingAddress);
-    if (listIn.length === 0) continue;
+    if (listIn.length === 0 || !listIn.some((i) => sellerOf(i) === me)) continue;
     const tagged = u.outputs.filter((o) => mine.has(o.address) && o.inline_datum);
     if (tagged.length === 0) continue;
     const listOut = u.outputs.filter((o) => o.address === listingAddress);
@@ -171,4 +183,110 @@ export function useTxTimes(hashes: string[]): Map<string, number> {
     };
   }, [want]);
   return times;
+}
+
+// ------------------------------------------------------------- activity ---
+
+export type ActivityKind =
+  | "wrote"
+  | "listed"
+  | "bought"
+  | "sold"
+  | "cancelled"
+  | "exercised"
+  | "exercised-yours"
+  | "closed"
+  | "reclaimed"
+  | "faucet"
+  | "fee"
+  | "other";
+
+export type Activity = {
+  hash: string;
+  time: number;
+  kind: ActivityKind;
+  /** Options involved (written, bought, sold, exercised, …), when known. */
+  units?: bigint;
+  series?: Series;
+  /** The wallet's net change in this transaction: lovelace, tUSD, option tokens (all series together). */
+  ada: bigint;
+  tusd: bigint;
+  options: bigint;
+};
+
+/**
+ * Every transaction in the wallet's history, in plain words: what it did and
+ * what it changed in the wallet. Read from the transactions themselves (the
+ * scripts' addresses and datums), so it needs nothing but the history.
+ */
+export function activityFrom(
+  txs: HistTx[],
+  mine: Set<string>,
+  me: string,
+  optionPolicy: string,
+  listingAddress: string,
+): Activity[] {
+  const events = eventsFrom(txs, mine, me, optionPolicy);
+  return txs.map(({ hash, time, utxos: u }) => {
+    const ins = spent(u);
+    const funded = ins.some((i) => mine.has(i.address));
+    // The wallet's net change.
+    const net = (unitOf: (unit: string) => boolean) => {
+      let d = 0n;
+      for (const o of u.outputs) if (mine.has(o.address)) for (const a of o.amount) if (unitOf(a.unit)) d += BigInt(a.quantity);
+      for (const i of ins) if (mine.has(i.address)) for (const a of i.amount) if (unitOf(a.unit)) d -= BigInt(a.quantity);
+      return d;
+    };
+    const base = {
+      hash,
+      time,
+      ada: net((x) => x === "lovelace"),
+      tusd: net((x) => x === QUOTE),
+      options: net((x) => x.startsWith(optionPolicy)),
+    };
+    const optionsAt = (amount: BfAmount[]) =>
+      amount.filter((a) => a.unit.startsWith(optionPolicy)).reduce((n, a) => n + BigInt(a.quantity), 0n);
+
+    // 1. Positions spent: exercised, closed, reclaimed (as the Portfolio reads them).
+    const ev = events.filter((e) => e.txHash === hash);
+    if (ev.length) {
+      const e = ev[0]!;
+      const kind: ActivityKind = e.kind === "you-exercised" ? "exercised" : e.kind;
+      return { ...base, kind, units: ev.reduce((n, x) => n + x.units, 0n), series: e.series };
+    }
+
+    // 2. Listings spent: bought, sold or cancelled.
+    const listIn = ins.filter((i) => i.address === listingAddress && i.inline_datum);
+    if (listIn.length) {
+      const seller = sellerOf(listIn[0]!);
+      const listOut = u.outputs.filter((o) => o.address === listingAddress);
+      const moved = listIn.reduce((n, i) => n + optionsAt(i.amount), 0n) - listOut.reduce((n, o) => n + optionsAt(o.amount), 0n);
+      const paidToMe = u.outputs.some((o) => mine.has(o.address) && o.inline_datum);
+      if (seller === me && funded && !paidToMe) return { ...base, kind: "cancelled", units: moved };
+      if (funded && seller !== me) return { ...base, kind: "bought", units: moved };
+      if (paidToMe && seller === me) return { ...base, kind: "sold", units: moved };
+      // Someone else's listing paid this wallet: it is the fee address, receiving the protocol fee.
+      if (paidToMe) return { ...base, kind: "fee", units: moved };
+    }
+
+    // 3. A Position created by this wallet: written (and listed, in the same transaction).
+    const posOut = u.outputs.filter((o) => o.inline_datum && scriptOf(o.address) === optionPolicy);
+    for (const o of posOut) {
+      try {
+        const p = decodePosition(o.inline_datum!, NETWORK_ID);
+        if (p.writer === me && funded) return { ...base, kind: "wrote", units: p.outstanding, series: p.series };
+      } catch {
+        // not a Position datum
+      }
+    }
+
+    // 4. Options the wallet put up for sale on their own (resale).
+    if (funded && u.outputs.some((o) => o.address === listingAddress)) return { ...base, kind: "listed", units: -base.options };
+
+    // 5. tUSD that arrived without any script involved: the faucet.
+    const scripted = [...ins, ...u.outputs].some((x) => scriptOf(x.address));
+    if (base.tusd > 0n && !scripted) return { ...base, kind: "faucet" };
+
+    return { ...base, kind: "other" };
+  });
 }

@@ -1,6 +1,7 @@
 import "./pages.css";
 
 import { useMemo, useState } from "react";
+import { paymentKeyHashOf } from "sworn-off-chain";
 
 import { usd } from "../format";
 import { useMarket } from "../market";
@@ -17,7 +18,7 @@ import { groupListings, ListingsBoard, listingKey } from "./ListingsBoard";
 // listing opens it in the Payoff ticket on the right, where it is bought.
 
 export function Market() {
-  const { settings } = useWallet();
+  const { settings, address } = useWallet();
   const market = useMarket();
   const price = useAdaPrice();
   const [selected, setSelected] = useState<string>();
@@ -26,7 +27,9 @@ export function Market() {
   const groups = useMemo(() => groupListings(market.listings, now), [market.listings]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = groups.flat();
   // The ticket shows the chosen listing, or the cheapest of the soonest series.
-  const current = live.find((l) => listingKey(l) === selected) ?? live[0];
+  // By default the cheapest listing of the soonest series that is not the wallet's own.
+  const me = address ? paymentKeyHashOf(address) : undefined;
+  const current = live.find((l) => listingKey(l) === selected) ?? live.find((l) => l.listing.seller !== me) ?? live[0];
   const openInterest = market.positions
     .filter((p) => p.position.series.expiry > now)
     .reduce((n, p) => n + p.position.outstanding, 0n);

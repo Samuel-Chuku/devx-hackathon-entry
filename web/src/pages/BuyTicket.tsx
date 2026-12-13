@@ -4,7 +4,7 @@ import { collateral, fillFee, paymentKeyHashOf, type PositionUtxo, seriesId, str
 
 import { QUOTE } from "../chain";
 import { labelled } from "../cost";
-import { amt, BASE, dayText, leftText, strikeUsd, usdFine } from "../format";
+import { amt, BASE, dayText, leftText, shortAddr, strikeUsd, usdFine } from "../format";
 import { useTxTimes } from "../history";
 import type { MarketListing } from "../market";
 import { buyerPayoff, meetsMinOrder, minOrder, minUnits as minUnitsFor } from "../payoff";
@@ -128,6 +128,14 @@ export function BuyTicket({
           : state === "live"
             ? { tone: "live", text: "Live" }
             : { tone: "closed", text: "Expired" }
+      }
+      source={
+        <>
+          From the listing by <span className="sw-mono">{shortAddr(l.listing.sellerPayout)}</span> ·{" "}
+          <b>
+            {l.units.toString()} option{l.units === 1n ? "" : "s"} at {amt(l.listing.pricePerUnit, asset)}
+          </b>
+        </>
       }
       sentence={sentence}
       heroLabel="You pay"

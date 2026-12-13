@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { Activity } from "./pages/Activity";
 import { Earn } from "./pages/Earn";
 import { Landing } from "./pages/Landing";
 import { Market } from "./pages/Market";
@@ -7,8 +8,8 @@ import { Portfolio } from "./pages/Portfolio";
 import { Protect } from "./pages/Protect";
 import { type PageId, PAGES, Shell } from "./shell/Shell";
 
-// Hash routes: #earn, #protect, #market, #portfolio (Earn by default).
-const VIEWS: Record<PageId, () => JSX.Element> = { earn: Earn, protect: Protect, market: Market, portfolio: Portfolio };
+// Hash routes: #earn, #protect, #market, #portfolio, #activity; the landing page on no hash.
+const VIEWS: Record<PageId, () => JSX.Element> = { earn: Earn, protect: Protect, market: Market, portfolio: Portfolio, activity: Activity };
 
 type Route = PageId | "home";
 
