@@ -2,7 +2,7 @@ import type { BuiltTx } from "@meshsdk/core";
 import { useEffect, useState } from "react";
 import { collateral, fillFee, paymentKeyHashOf, type PositionUtxo, seriesId, strikePay } from "sworn-off-chain";
 
-import { QUOTE } from "../chain";
+import { assetName } from "../chain";
 import { labelled } from "../cost";
 import { amt, BASE, dayText, leftText, shortAddr, strikeUsd, usdFine } from "../format";
 import { useTxTimes } from "../history";
@@ -26,7 +26,6 @@ import { useWallet } from "../wallet";
 // premium, unless buying the whole listing) keeps that small, and the review
 // shows all of it before signing.
 
-const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
 const num = (n: bigint) => Number(n) / Number(BASE);
 
 const minUnits = (l: MarketListing) => minUnitsFor(l.listing.pricePerUnit, l.units, l.listing.priceAsset);
@@ -68,7 +67,7 @@ export function BuyTicket({
 
   // Payoff at expiry in the premium's unit. Call: the right to buy at K;
   // put: the right to sell at K. Paid in ADA, the payout is valued at the
-  // ADA price P; paid in tUSD, it is valued in dollars.
+  // ADA price P; paid in dollars, it is valued in dollars.
   const K = Number(s.strikeNum) / Number(s.strikeDen);
   const size = num(sizeAda);
   const prem = num(premium);
@@ -114,6 +113,7 @@ export function BuyTicket({
 
   return (
     <Ticket
+      quoteName={assetName(s.quote)}
       kind={s.kind}
       status={
         state === "expiring"
@@ -152,7 +152,7 @@ export function BuyTicket({
           value: `${amt(backing, assetName(c.unit), 0)} locked on-chain`,
         },
       ]}
-      feeLine={`Seller pays the ${Number(feeBps) / 100}% fee. Each option settles ${amt(strikePay(s), "tUSD")} against ${amt(s.unitSize, "ADA", 0)}.`}
+      feeLine={`Seller pays the ${Number(feeBps) / 100}% fee. Each option settles ${amt(strikePay(s), assetName(s.quote))} against ${amt(s.unitSize, "ADA", 0)}.`}
       inputsLocked={locked}
       inputs={
         <div>

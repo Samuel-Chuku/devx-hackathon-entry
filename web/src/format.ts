@@ -111,9 +111,13 @@ export function shortAddr(a: string): string {
 }
 
 /** "ADA Call · $0.80 · 19 Dec"; with `time`, the expiry time too: "19 Dec 09:23". */
+/** Moneta's preprod tUSDM (policy + CIP-68 333 name); chain.ts builds the dollar list on it. */
+export const TUSDM_UNIT = "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9" + "0014df10745553444d";
+
 export function seriesLabel(s: Series, time = false): string {
   const when = time
     ? new Date(Number(s.expiry)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "")
     : dayText(s.expiry);
-  return `ADA ${s.kind === "call" ? "Call" : "Put"} · ${strikeUsd(s.strikeNum, s.strikeDen)} · ${when}`;
+  // Options settled in tUSDM say so; tUSD, the first quote, is left unnamed.
+  return `ADA ${s.kind === "call" ? "Call" : "Put"} · ${strikeUsd(s.strikeNum, s.strikeDen)} · ${when}${s.quote === TUSDM_UNIT ? " · tUSDM" : ""}`;
 }

@@ -2,7 +2,7 @@ import { deserializeAddress } from "@meshsdk/core";
 import { useEffect, useState } from "react";
 import { collateral, decodeListing, decodePosition, type Series, type Unit } from "sworn-off-chain";
 
-import { NETWORK_ID, provider, QUOTE, read } from "./chain";
+import { DOLLARS, type Dollars, NETWORK_ID, provider, read } from "./chain";
 
 // The connected wallet's recent history, read from Demeter's Blockfrost API:
 // its last HISTORY transactions and their inputs/outputs. Unspent UTxOs only
@@ -86,7 +86,7 @@ function sellerOf(i: BfIn): string | undefined {
  */
 export function premiumFrom(txs: HistTx[], mine: Set<string>, listingAddress: string, me: string) {
   let ada = 0n;
-  let tusd = 0n;
+  const dollars: Dollars = {};
   for (const { utxos: u } of txs) {
     const listIn = spent(u).filter((i) => i.address === listingAddress);
     if (listIn.length === 0 || !listIn.some((i) => sellerOf(i) === me)) continue;
@@ -96,9 +96,12 @@ export function premiumFrom(txs: HistTx[], mine: Set<string>, listingAddress: st
     const returned =
       listIn.reduce((s, i) => s + qty(i.amount, "lovelace"), 0n) - listOut.reduce((s, o) => s + qty(o.amount, "lovelace"), 0n);
     ada += tagged.reduce((s, o) => s + qty(o.amount, "lovelace"), 0n) - (returned > 0n ? returned : 0n);
-    tusd += tagged.reduce((s, o) => s + qty(o.amount, QUOTE), 0n);
+    for (const d of DOLLARS) {
+      const n = tagged.reduce((s, o) => s + qty(o.amount, d.unit), 0n);
+      if (n) dollars[d.unit] = (dollars[d.unit] ?? 0n) + n;
+    }
   }
-  return { ada: ada > 0n ? ada : 0n, tusd };
+  return { ada: ada > 0n ? ada : 0n, dollars };
 }
 
 export type PromiseEvent = {
@@ -222,9 +225,9 @@ export type Activity = {
   series?: Series;
   /** For listing transactions: the option's series id (its token name), to look the terms up by. */
   seriesId?: string;
-  /** The wallet's net change in this transaction: lovelace, tUSD, option tokens (all series together). */
+  /** The wallet's net change in this transaction: lovelace, each dollar, option tokens (all series together). */
   ada: bigint;
-  tusd: bigint;
+  dollars: Dollars;
   options: bigint;
 };
 
@@ -255,7 +258,9 @@ export function activityFrom(
       hash,
       time,
       ada: net((x) => x === "lovelace"),
-      tusd: net((x) => x === QUOTE),
+      dollars: Object.fromEntries(
+        DOLLARS.map((d) => [d.unit, net((x) => x === d.unit)] as const).filter(([, n]) => n !== 0n),
+      ) as Dollars,
       options: net((x) => x.startsWith(optionPolicy)),
     };
     const idOf = (amount: BfAmount[]) => amount.find((a) => a.unit.startsWith(optionPolicy))?.unit.slice(optionPolicy.length);
@@ -300,9 +305,9 @@ export function activityFrom(
     const resale = u.outputs.find((o) => o.address === listingAddress);
     if (funded && resale) return { ...base, kind: "listed", units: -base.options, seriesId: idOf(resale.amount) };
 
-    // 5. tUSD that arrived without any script involved: the faucet.
+    // 5. Dollars that arrived without any script involved: a faucet (ours, or Moneta's tUSDM).
     const scripted = [...ins, ...u.outputs].some((x) => scriptOf(x.address));
-    if (base.tusd > 0n && !scripted) return { ...base, kind: "faucet" };
+    if (Object.values(base.dollars).some((n) => n > 0n) && !scripted) return { ...base, kind: "faucet" };
 
     return { ...base, kind: "other" };
   });

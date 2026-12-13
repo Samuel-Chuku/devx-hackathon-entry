@@ -290,7 +290,7 @@ const WAYS: { title: string; you: string; does: string; upLabel: string; up: str
     you: "Lock, say, 100 ADA and promise to sell it at $0.16 each until a date. Buyers pay you a premium today.",
     does: "Your ADA keeps staking to your pool the whole time.",
     upLabel: "If ADA rises above $0.16",
-    up: "A holder pays you $16 in tUSD for the 100 ADA. You keep the premium; gains above $0.16 go to the holder.",
+    up: "A holder pays you $16 in tUSDM for the 100 ADA. You keep the premium; gains above $0.16 go to the holder.",
     downLabel: "If it stays below",
     down: "Nobody exercises. You reclaim all 100 ADA after expiry and keep the premium.",
   },

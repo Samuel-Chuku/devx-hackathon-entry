@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Series } from "sworn-off-chain";
 
-import { QUOTE } from "./chain";
+import { QUOTE, TUSDM } from "./chain";
 import { groupListings, listingKey, type MarketListing } from "./market";
 
 // Market and Protect: which listings show, how they group, which comes first.
@@ -54,6 +54,14 @@ describe("groupListings", () => {
       ["lovelace", 10_000_000n],
       [QUOTE, 4_000_000n],
     ]);
+  });
+
+  it("pay with: only listings priced in that asset", () => {
+    const withUsdm = [...ls, listing(callSoon, 3_000_000n, TUSDM)];
+    expect(groupListings(withUsdm, NOW, "all", "", TUSDM).flat().map((l) => l.listing.priceAsset)).toEqual([TUSDM]);
+    expect(groupListings(withUsdm, NOW, "all", "", QUOTE).flat().map((l) => l.listing.priceAsset)).toEqual([QUOTE]);
+    expect(groupListings(withUsdm, NOW, "all", "", "lovelace").flat()).toHaveLength(4);
+    expect(groupListings(withUsdm, NOW, "all", "", "all").flat()).toHaveLength(6);
   });
 
   it("orders series of the same expiry by strike", () => {

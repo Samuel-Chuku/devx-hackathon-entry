@@ -58,13 +58,14 @@ export type KindFilter = "all" | "call" | "put";
 export const listingKey = (l: MarketListing) => `${l.utxo.input.txHash}#${l.utxo.input.outputIndex}`;
 
 /** Live listings with known terms, grouped by series: soonest expiry first, cheapest listing first. */
-export function groupListings(listings: MarketListing[], now: bigint, kind: KindFilter = "all", query = "") {
+export function groupListings(listings: MarketListing[], now: bigint, kind: KindFilter = "all", query = "", pay = "all") {
   const q = query.trim().toLowerCase();
   const live = listings.filter(
     (l) =>
       l.series &&
       l.series.expiry > now &&
       (kind === "all" || l.series.kind === kind) &&
+      (pay === "all" || l.listing.priceAsset === pay) &&
       (!q || seriesLabel(l.series).toLowerCase().includes(q) || l.listing.sellerPayout.toLowerCase().includes(q)),
   );
   const groups = new Map<string, MarketListing[]>();
@@ -72,7 +73,7 @@ export function groupListings(listings: MarketListing[], now: bigint, kind: Kind
     const id = seriesId(l.series!);
     groups.set(id, [...(groups.get(id) ?? []), l]);
   }
-  // ADA prices before tUSD prices, then by price per option.
+  // ADA prices before dollar prices, then by price per option.
   const cheapest = (a: MarketListing, b: MarketListing) =>
     (a.listing.priceAsset === "lovelace" ? 0 : 1) - (b.listing.priceAsset === "lovelace" ? 0 : 1) ||
     Number(a.listing.pricePerUnit - b.listing.pricePerUnit);

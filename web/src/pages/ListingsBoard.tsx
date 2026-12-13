@@ -3,7 +3,7 @@ import "../ui/table.css";
 import { useState } from "react";
 import { seriesId } from "sworn-off-chain";
 
-import { QUOTE } from "../chain";
+import { assetName, DOLLARS } from "../chain";
 import { amt, shortAddr } from "../format";
 import { groupListings, type KindFilter, listingKey, type MarketListing } from "../market";
 
@@ -18,7 +18,6 @@ import { LoadingRows, TableCard } from "../ui/Table";
 // the series and its totals, then one row per listing, cheapest first.
 // "Buy" opens that listing in the Payoff ticket beside the table.
 
-const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
 export function ListingsBoard({
   title,
   listings,
@@ -39,8 +38,10 @@ export function ListingsBoard({
 }) {
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
+  // What the buyer pays the premium in: any, or one asset.
+  const [pay, setPay] = useState("all");
   const [copied, setCopied] = useState<string>();
-  const groups = groupListings(listings, BigInt(Date.now()), kind, query);
+  const groups = groupListings(listings, BigInt(Date.now()), kind, query, pay);
   // Series that would read the same (same kind, strike and day) show their expiry time.
   const seen = new Map<string, number>();
   for (const ls of groups) seen.set(seriesLabel(ls[0]!.series!), (seen.get(seriesLabel(ls[0]!.series!)) ?? 0) + 1);
@@ -68,6 +69,19 @@ export function ListingsBoard({
         </div>
       }
     >
+      <div className="sw-tcard__subbar">
+        <span className="sw-tcard__sublabel">Pay with</span>
+        <FilterPills
+          label="Pay with"
+          value={pay}
+          onChange={setPay}
+          options={[
+            { value: "all", label: "Any" },
+            ...DOLLARS.map((d) => ({ value: d.unit, label: d.name })),
+            { value: "lovelace", label: "ADA" },
+          ]}
+        />
+      </div>
       <table className="sw-table">
         <thead>
           <tr>

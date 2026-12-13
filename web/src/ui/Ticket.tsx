@@ -15,6 +15,8 @@ export type { FactRow } from "./display";
 
 export function Ticket(props: {
   kind: "call" | "put";
+  /** The dollar the option settles in, for the pair label: "ADA / tUSDM". Default tUSD. */
+  quoteName?: string;
   /** Live / Expiring pill on the right of the header; nothing before signing. */
   status?: { tone: PillTone; text: ReactNode };
   /** The promise, as a sentence with its key numbers in <b>. */
@@ -43,7 +45,7 @@ export function Ticket(props: {
       <div className="sw-ticket__body">
         <div className="sw-ticket__head">
           <Pill tone={props.kind}>{props.kind === "call" ? "Call" : "Put"}</Pill>
-          <span className="sw-ticket__pair">ADA / tUSD</span>
+          <span className="sw-ticket__pair">ADA / {props.quoteName ?? "tUSD"}</span>
           {props.status && <Pill tone={props.status.tone}>{props.status.text}</Pill>}
         </div>
 

@@ -34,3 +34,4 @@
 }
 .sw-wform__row--price { padding-bottom: 0; }
 .sw-wform__row--price + .sw-wform__row { border-top: 0; }
+.sw-wform__label--gap { margin-top: var(--sw-3); }

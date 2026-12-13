@@ -3,7 +3,7 @@ import "./pages.css";
 import { type ReactNode, useState } from "react";
 import { collateral, delivery, type PositionUtxo, type Series, seriesId } from "sworn-off-chain";
 
-import { explorer, QUOTE } from "../chain";
+import { assetName, explorer } from "../chain";
 import { amt, dayText } from "../format";
 import { type PromiseEvent, useTxTimes } from "../history";
 import { type MarketListing, useMarket } from "../market";
@@ -27,7 +27,6 @@ import { StakeCard } from "./StakeCard";
 
 type Tab = "open" | "exercised" | "closed";
 
-const assetName = (unit: string) => (unit === "lovelace" ? "ADA" : unit === QUOTE ? "tUSD" : "units");
 const key = (u: { utxo: { input: { txHash: string; outputIndex: number } } }) =>
   `${u.utxo.input.txHash}#${u.utxo.input.outputIndex}`;
 

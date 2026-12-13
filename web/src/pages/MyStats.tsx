@@ -1,4 +1,4 @@
-import { QUOTE } from "../chain";
+import { DOLLARS, dollarsText } from "../chain";
 import { amt } from "../format";
 import type { Mine } from "../mine";
 import { StatBlock } from "../ui/cards";
@@ -28,7 +28,7 @@ export function MyStats({ mine, wallet }: { mine: Mine | undefined; wallet?: boo
           mine!.livePositions === 0
             ? "Nothing sworn yet"
             : `${mine!.livePositions} live position${mine!.livePositions === 1 ? "" : "s"}${
-                mine!.lockedTusd > 0n ? ` · ${amt(mine!.lockedTusd, "tUSD", 0)} in puts` : ""
+                dollarsText(mine!.lockedDollars, 0) ? ` · ${dollarsText(mine!.lockedDollars, 0)} in puts` : ""
               }`,
         )}
       />
@@ -39,7 +39,7 @@ export function MyStats({ mine, wallet }: { mine: Mine | undefined; wallet?: boo
         value={v(() => <Amount size="lg" value={mine!.earnedAda} unit="ADA" />)}
         foot={foot(
           () =>
-            `Paid to you by buyers${mine!.earnedTusd > 0n ? ` · ${amt(mine!.earnedTusd, "tUSD")}` : ""}, last 25 transactions`,
+            `Paid to you by buyers${dollarsText(mine!.earnedDollars) ? ` · ${dollarsText(mine!.earnedDollars)}` : ""}, last 25 transactions`,
         )}
       />
       <StatBlock
@@ -54,7 +54,7 @@ export function MyStats({ mine, wallet }: { mine: Mine | undefined; wallet?: boo
           icon={<Wallet size={16} />}
           label="Wallet"
           value={!mine ? "—" : <Amount size="lg" value={balances.get("lovelace") ?? 0n} unit="ADA" />}
-          foot={!mine ? NO_WALLET : `${amt(balances.get(QUOTE) ?? 0n, "tUSD")}`}
+          foot={!mine ? NO_WALLET : DOLLARS.map((d) => amt(balances.get(d.unit) ?? 0n, d.name)).join(" · ")}
         />
       )}
     </div>

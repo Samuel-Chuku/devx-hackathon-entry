@@ -3,7 +3,7 @@ import "./shell.css";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { mintTestDollars } from "sworn-off-chain";
 
-import { keyMissing, NETWORK, provider, QUOTE } from "../chain";
+import { DOLLARS, keyMissing, NETWORK, provider, QUOTE } from "../chain";
 import { amt, shortAddr } from "../format";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Notice } from "../ui/display";
@@ -140,6 +140,12 @@ function Rail({
           <BadgeDollarSign />
           <span className="sw-rail__label">Get test dollars</span>
         </button>
+        <a data-tour="faucet-usdm" className="sw-rail__item" href={DOLLARS[0]!.get} target="_blank" rel="noreferrer">
+          <BadgeDollarSign />
+          <span className="sw-rail__label">
+            Get tUSDM <ArrowUpRight size={14} />
+          </span>
+        </a>
         <a data-tour="faucet-ada" className="sw-rail__item" href={ADA_FAUCET} target="_blank" rel="noreferrer">
           <Droplets />
           <span className="sw-rail__label">
@@ -265,7 +271,7 @@ function WalletPill({
       {picker && (
         <div className="sw-pop" role="menu" aria-label="Wallet">
           <div className="sw-pop__note">
-            {amt(balances.get(QUOTE) ?? 0n, "tUSD")} · {walletName}
+            {DOLLARS.map((d) => amt(balances.get(d.unit) ?? 0n, d.name)).join(" · ")} · {walletName}
           </div>
           <button
             type="button"
@@ -301,6 +307,10 @@ function WalletPill({
             <BadgeDollarSign />
             Get test dollars
           </button>
+          <a role="menuitem" className="sw-pop__row sw-pop__mobile" href={DOLLARS[0]!.get} target="_blank" rel="noreferrer">
+            <BadgeDollarSign />
+            Get tUSDM
+          </a>
           <a role="menuitem" className="sw-pop__row sw-pop__mobile" href={ADA_FAUCET} target="_blank" rel="noreferrer">
             <Droplets />
             Get test ADA
@@ -349,8 +359,12 @@ function Faucet({ open, onClose }: { open: boolean; onClose: () => void }) {
         </button>
       </div>
       <p>
-        tUSD is an unbacked test stand-in for USDCx on preprod. Anyone can mint up to 1,000 per transaction. It has no
-        value.
+        tUSD is Sworn's own unbacked test dollar on preprod. Anyone can mint up to 1,000 per transaction. It has no
+        value. For Moneta's test USDM, use{" "}
+        <a href={DOLLARS[0]!.get} target="_blank" rel="noreferrer">
+          tUSDM from Moneta
+        </a>
+        .
       </p>
       <p>
         Minting needs a little test ADA for the network fee. A new wallet gets it from the{" "}

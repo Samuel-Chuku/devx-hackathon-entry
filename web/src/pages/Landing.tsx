@@ -3,7 +3,7 @@ import "./landing.css";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { collateral } from "sworn-off-chain";
 
-import { QUOTE } from "../chain";
+import { assetName } from "../chain";
 import { amt, dayText, seriesLabel, usd, usdFine } from "../format";
 import { groupListings, useMarket } from "../market";
 import { writerPayoff } from "../payoff";
@@ -156,7 +156,7 @@ export function Landing() {
 
   // Ticker items, from live listings (live promises, so the orange dots are honest).
   const items = live.map(
-    (l) => `${seriesLabel(l.series!)} · ${amt(l.listing.pricePerUnit, l.listing.priceAsset === "lovelace" ? "ADA" : l.listing.priceAsset === QUOTE ? "tUSD" : "")}`,
+    (l) => `${seriesLabel(l.series!)} · ${amt(l.listing.pricePerUnit, assetName(l.listing.priceAsset))}`,
   );
   // Repeat short lists so one copy is wider than the screen, then duplicate for the loop.
   const copy: string[] = [];
@@ -251,8 +251,8 @@ export function Landing() {
       <LandingCta Reveal={Reveal} />
 
       <footer className="sw-land__foot">
-        Sworn: fully collateralised options on Cardano. A prototype on the preprod test network, not audited. tUSD is
-        an unbacked test stand-in for USDCx.
+        Sworn: fully collateralised options on Cardano. A prototype on the preprod test network, not audited. Options
+        settle in tUSDM, Moneta's test USDM, or tUSD, Sworn's own test dollar; neither has value.
       </footer>
     </div>
   );

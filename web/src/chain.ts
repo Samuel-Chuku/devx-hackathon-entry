@@ -1,6 +1,6 @@
 import { BlockfrostProvider, type BrowserWallet } from "@meshsdk/core";
 
-import { show } from "./format";
+import { amt, show, TUSDM_UNIT } from "./format";
 import deployment from "@sworn/deployment";
 import {
   type SettingsState,
@@ -26,10 +26,54 @@ export const provider = new BlockfrostProvider(
 );
 
 export const settingsRef = settingsRefFor(deployment.settings, NETWORK_ID);
+/** Sworn's own test dollar (open faucet), the deployment's first quote asset. */
 export const QUOTE = deployment.quote;
 if (QUOTE !== tusdUnit()) console.warn("deployment quote is not the bundled tUSD faucet unit");
 
-/** The minimum order (design §2.4): premium below this is refused. */
+/** Moneta's official preprod tUSDM (CIP-68 333 fungible token, 6 decimals). */
+export const TUSDM = TUSDM_UNIT;
+
+export type Dollar = { unit: string; name: "tUSDM" | "tUSD"; get: string; getLabel: string };
+
+/**
+ * The dollars Sworn settles in, the default first. Each is a 6-decimal test
+ * stand-in for a real stablecoin (USDM, USDCx). The app offers only those the
+ * live Settings allow (`quote_assets`); listings may be priced in any of them.
+ */
+export const DOLLARS: Dollar[] = [
+  { unit: TUSDM, name: "tUSDM", get: "https://tusdm.moneta.global/", getLabel: "Get tUSDM from Moneta" },
+  { unit: QUOTE, name: "tUSD", get: "", getLabel: "Get test dollars" },
+];
+
+export const dollarOf = (unit: string): Dollar | undefined => DOLLARS.find((d) => d.unit === unit);
+export const isDollar = (unit: string): boolean => dollarOf(unit) !== undefined;
+
+/** "ADA", "tUSDM", "tUSD", or "units" for anything else. */
+export function assetName(unit: string): string {
+  return unit === "lovelace" ? "ADA" : (dollarOf(unit)?.name ?? "units");
+}
+
+/** The dollars the live Settings accept as a quote, default first; tUSD alone before Settings load. */
+export function allowedDollars(quoteAssets: string[] | undefined): Dollar[] {
+  const ok = DOLLARS.filter((d) => (quoteAssets ?? [QUOTE]).includes(d.unit));
+  return ok.length ? ok : DOLLARS.filter((d) => d.unit === QUOTE);
+}
+
+/** Amounts of the dollars by unit; zero entries left out. */
+export type Dollars = Record<string, bigint>;
+
+/** "18.00 tUSDM · 5.00 tUSD", default dollar first; "" when there are none. */
+export function dollarsText(d: Dollars, minDec = 2, signed = false): string {
+  return DOLLARS.filter((x) => (d[x.unit] ?? 0n) !== 0n)
+    .map((x) => {
+      const n = d[x.unit]!;
+      const abs = n < 0n ? -n : n;
+      return `${signed ? (n > 0n ? "+" : "−") : ""}${amt(abs, x.name, minDec)}`;
+    })
+    .join(" · ");
+}
+
+/** The minimum order (design §2.4): premium below this is refused. Any dollar counts as tusd here. */
 export const MIN_ORDER = { ada: 20_000_000n, tusd: 20_000_000n };
 
 export const TIMEOUT_MS = 10_000;
@@ -124,13 +168,13 @@ export function explorer(txHash: string): string {
 
 export function unitName(unit: string, optionPolicy: string): string {
   if (unit === "lovelace") return "ADA";
-  if (unit === QUOTE) return "tUSD";
+  if (isDollar(unit)) return assetName(unit);
   if (unit.startsWith(optionPolicy)) return `option ${unit.slice(56, 64)}…`;
   return unit.slice(0, 12) + "…";
 }
 
-/** ADA and tUSD in decimals; option tokens and anything else as whole units. */
+/** ADA and the dollars in decimals; option tokens and anything else as whole units. */
 export function amountText(unit: string, n: bigint): string {
-  if (unit === "lovelace" || unit === QUOTE) return show(n);
+  if (unit === "lovelace" || isDollar(unit)) return show(n);
   return n.toString();
 }

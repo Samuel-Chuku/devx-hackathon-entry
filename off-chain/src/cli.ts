@@ -43,8 +43,8 @@ import { mintTestDollars, TUSD_NAME, tusdUnit } from "./testToken.js";
 //   deploy [feeBps]                              launch Settings (default 1000 = 10%), quote tUSD
 //   mint-tusd <amount> [toAddress]               get test dollars: up to 1,000 tUSD per tx, anyone
 //   write <call|put> <strike> <unitAda> <expiry> <units>
-//   earn  <call|put> <strike> <unitAda> <expiry> <units> <price> [ada|tusd]
-//   list  <seriesId> <units> <price> [ada|tusd]
+//   earn  <call|put> <strike> <unitAda> <expiry> <units> <price> [ada|tusd|tusdm]
+//   list  <seriesId> <units> <price> [ada|tusd|tusdm]
 //   fill <listingUtxo> <units>
 //   exercise <positionUtxo> <units>
 //   close <positionUtxo> <units>
@@ -52,6 +52,7 @@ import { mintTestDollars, TUSD_NAME, tusdUnit } from "./testToken.js";
 //   cancel <listingUtxo>
 //   positions [--mine] | listings | holdings
 //   pause | unpause                              propose + apply Settings.paused
+//   add-quote [tusdm|<unit>]                     propose + apply: allow another quote asset
 //   publish-scripts                              publish both validators as reference scripts
 //   treasury-init                                launch the 2-of-3 treasury smart wallet
 //   treasury | treasury-sweep <ada> [tusd]       treasury balance | deposit fees into it
@@ -121,10 +122,14 @@ function kindOf(s: string): OptionKind {
   return s;
 }
 
+/** Moneta's official preprod tUSDM: CIP-68 333 fungible token "tUSDM", 6 decimals. */
+const TUSDM = "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9" + "0014df10745553444d";
+
 function priceAssetOf(s: string | undefined, quote: Unit): Unit {
   if (s === undefined || s === "ada") return ADA;
   if (s === "tusd") return quote;
-  throw new Error(`price asset must be ada or tusd, got ${s}`);
+  if (s === "tusdm") return TUSDM;
+  throw new Error(`price asset must be ada, tusd or tusdm, got ${s}`);
 }
 
 function describeSeries(s: Series): string {
@@ -328,6 +333,30 @@ async function setPaused(paused: boolean): Promise<void> {
   await send({ provider, address }, `Applied paused=${paused}.`, await settings.apply());
 }
 
+/** Allow another quote asset (default: tUSDM) in Settings: propose, then apply. Deployer only. */
+async function addQuote(arg: string | undefined): Promise<void> {
+  const unit = arg === undefined || arg === "tusdm" ? TUSDM : arg;
+  if (!/^[0-9a-f]{56}[0-9a-f]{0,64}$/.test(unit)) throw new Error(`not an asset unit (policy id + hex name): ${unit}`);
+  const { settings, provider, address } = await connect();
+  const state = await settings.read();
+  if (state.current.quoteAssets.includes(unit) && state.pending === null) {
+    console.log("Already an allowed quote asset; nothing to do.");
+    return;
+  }
+  let applyAfter: number;
+  if (state.pending?.params.quoteAssets.includes(unit)) {
+    applyAfter = state.pending.applyAfter;
+  } else {
+    const params = { ...state.current, quoteAssets: [...state.current.quoteAssets, unit] };
+    const proposal = await settings.propose(params);
+    await send({ provider, address }, `Proposed quote assets: ${params.quoteAssets.length}.`, proposal.built);
+    applyAfter = proposal.applyAfter;
+  }
+  console.log(`Waiting until ${new Date(applyAfter).toISOString()} to apply…`);
+  await waitUntil(provider, applyAfter);
+  await send({ provider, address }, "Applied: the new quote asset is allowed.", await settings.apply());
+}
+
 async function publish(): Promise<void> {
   const ctx = await connect();
   if (ctx.deployment.refScripts) throw new Error("Reference scripts already published.");
@@ -478,13 +507,15 @@ async function main(): Promise<void> {
       return treasuryPay(args[0]!, args[1]!);
     case "demo":
       return demo();
+    case "add-quote":
+      return addQuote(args[0]);
     case "pause":
       return setPaused(true);
     case "unpause":
       return setPaused(false);
     default:
       throw new Error(
-        `Unknown command "${command}". Use: status | deploy | mint-tusd | write | earn | list | ` +
+        `Unknown command "${command}". Use: status | deploy | add-quote | mint-tusd | write | earn | list | ` +
           "fill | exercise | close | reclaim | cancel | positions | listings | holdings | pause | unpause | " +
           "publish-scripts | treasury-init | treasury | treasury-sweep | treasury-pay | demo",
       );

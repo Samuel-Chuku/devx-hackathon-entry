@@ -120,5 +120,10 @@ pause: _install
 unpause: _install
     npx tsx src/cli.ts unpause
 
+# Allow another quote asset in Settings: propose then apply (deployer wallet
+# only). Default: Moneta's official preprod tUSDM.
+add-quote unit="tusdm": _install
+    npx tsx src/cli.ts add-quote {{unit}}
+
 clean:
     @rm -rf node_modules dist

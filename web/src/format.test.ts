@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Series } from "sworn-off-chain";
 
-import { amountParts, amt, leftText, seriesLabel, shortAddr, strikeUsd, usd, usdFine } from "./format";
+import { amountParts, amt, leftText, seriesLabel, shortAddr, strikeUsd, TUSDM_UNIT, usd, usdFine } from "./format";
 
 // The design's number rules (sworn-ui Law 4): grouped, decimals apart,
 // money never rounded, units always shown.
@@ -52,6 +52,7 @@ describe("time and labels", () => {
     const s: Series = { kind: "call", underlying: "lovelace", quote: "q", strikeNum: 1n, strikeDen: 5n, unitSize: 1n, expiry };
     expect(seriesLabel(s)).toBe("ADA Call · $0.20 · 30 Jan");
     expect(seriesLabel({ ...s, kind: "put" })).toBe("ADA Put · $0.20 · 30 Jan");
+    expect(seriesLabel({ ...s, quote: TUSDM_UNIT })).toBe("ADA Call · $0.20 · 30 Jan · tUSDM");
   });
 
   it("shortens addresses to their ends", () => {

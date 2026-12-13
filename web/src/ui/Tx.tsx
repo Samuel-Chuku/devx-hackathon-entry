@@ -3,7 +3,7 @@ import "./tx.css";
 import type { BuiltTx } from "@meshsdk/core";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { explorer, QUOTE, waitConfirmed } from "../chain";
+import { assetName, explorer, isDollar, waitConfirmed } from "../chain";
 import { builtDelta } from "../cost";
 import { amt } from "../format";
 import { useWallet } from "../wallet";
@@ -357,7 +357,7 @@ function Region({
 function totals(built: BuiltTx, addresses: Set<string>): FactRow[] {
   const d = builtDelta(built, (a) => addresses.has(a));
   const rows: FactRow[] = [{ label: "Network fee (included below)", value: amt(built.fee, "ADA") }];
-  const name = (u: string) => (u === "lovelace" ? "ADA" : u === QUOTE ? "tUSD" : null);
+  const name = (u: string) => (u === "lovelace" || isDollar(u) ? assetName(u) : null);
   for (const [unit, n] of d) {
     const nm = name(unit);
     const v = nm ? amt(n < 0n ? -n : n, nm) : `${(n < 0n ? -n : n).toString()} option${n === 1n || n === -1n ? "" : "s"}`;

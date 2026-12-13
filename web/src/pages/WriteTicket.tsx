@@ -4,10 +4,10 @@ import type { BuiltTx } from "@meshsdk/core";
 import { useState } from "react";
 import { type OptionKind, type Series, strikePay, termsError } from "sworn-off-chain";
 
-import { MIN_ORDER, QUOTE } from "../chain";
+import { allowedDollars, assetName, DOLLARS } from "../chain";
 import { labelled } from "../cost";
 import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usd, usdFine } from "../format";
-import { writerPayoff } from "../payoff";
+import { minOrder, writerPayoff } from "../payoff";
 import { MIN_UNIT, nextCount, splits as splitsInto, strikeTooPrecise } from "../terms";
 import { useShell } from "../shell/Shell";
 import { AmountInput, Button, Chips } from "../ui/controls";
@@ -69,12 +69,19 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
   const [expiryKey, setExpiryKey] = useState<ExpiryKey>("7d");
   const [expiryMs, setExpiryMs] = useState(() => expiryAt("7d"));
   const [customExpiry, setCustomExpiry] = useState("");
-  const [premiumText, setPremiumText] = useState("5");
+  const [premiumText, setPremiumText] = useState("4");
   const [locked, setLocked] = useState(false);
+  // What the option settles in (the series' quote): the dollars Settings allow, tUSDM first.
+  const dollars = allowedDollars(settings?.current.quoteAssets);
+  const [settlePick, setSettlePick] = useState<string>();
+  const settle = dollars.find((d) => d.unit === settlePick) ?? dollars[0]!;
+  // What buyers pay the premium in: any dollar or ADA (a listing may be priced in any asset).
+  const [payUnit, setPayUnit] = useState<string>(DOLLARS[0]!.unit);
+  const payName = assetName(payUnit);
 
   const feeBps = settings?.current.feeBps ?? 1000n;
   const adaBal = balances.get("lovelace") ?? 0n;
-  const tusdBal = balances.get(QUOTE) ?? 0n;
+  const usdBal = balances.get(settle.unit) ?? 0n;
   const n = count;
   const size = parse6(sizeText);
 
@@ -85,7 +92,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
   const parsed = tooPrecise ? null : parseStrike(strikeText);
   const k = parsed ?? { strikeNum: 1n, strikeDen: 5n };
   const strikeError = tooPrecise
-    ? "Use at most 6 decimals: tUSD, like USDC, has 6."
+    ? `Use at most 6 decimals: ${settle.name}, like USDC, has 6.`
     : !parsed
       ? custom && customStrike === ""
         ? "Type a strike price, like 0.18."
@@ -106,17 +113,17 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
 
   const splits = size !== null && splitsInto(size, n);
   const series: Series | null =
-    parsed && splits && size ? { kind, underlying: "lovelace", quote: QUOTE, ...k, unitSize: size / n, expiry: BigInt(expiryMs) } : null;
-  // What the Position locks: the ADA itself (call) or the strike in tUSD (put).
-  const lockedTusd = series && !termsError(series) ? strikePay(series) * n : 0n;
+    parsed && splits && size ? { kind, underlying: "lovelace", quote: settle.unit, ...k, unitSize: size / n, expiry: BigInt(expiryMs) } : null;
+  // What the Position locks: the ADA itself (call) or the strike in dollars (put).
+  const lockedUsd = series && !termsError(series) ? strikePay(series) * n : 0n;
 
   const sizeError =
     size === null || size <= 0n
       ? `Enter how much ADA to ${call ? "lock" : "cover"}.`
       : address && call && size > adaBal
         ? `Not enough ADA: your wallet holds ${amt(adaBal, "ADA")}.`
-        : address && !call && lockedTusd > tusdBal
-          ? `Not enough tUSD: backing this put locks ${amt(lockedTusd, "tUSD")}, and your wallet holds ${amt(tusdBal, "tUSD")}.`
+        : address && !call && lockedUsd > usdBal
+          ? `Not enough ${settle.name}: backing this put locks ${amt(lockedUsd, settle.name)}, and your wallet holds ${amt(usdBal, settle.name)}.`
           : undefined;
   const countError =
     size === null || size <= 0n
@@ -126,13 +133,13 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
           ? `Each option must cover at least ${amt(MIN_UNIT, "ADA", 0)}. Sell it as fewer options.`
           : `${amt(size, "ADA", 0)} does not split evenly into ${n} options. Use − or + to pick a count that does.`
         : series && termsError(series)
-          ? `At ${strike}, ${amt(size / n, "ADA")} per option does not settle in whole tUSD units. Change the count, the size or the strike.`
+          ? `At ${strike}, ${amt(size / n, "ADA")} per option does not settle in whole ${settle.name} units. Change the count, the size or the strike.`
           : undefined;
   const premiumError =
     perOption === null || perOption <= 0n
       ? "Enter the premium you ask for each option."
-      : total! < MIN_ORDER.ada
-        ? `Ask at least ${amt(MIN_ORDER.ada, "ADA", 0)} in total, the minimum order: ${amt((MIN_ORDER.ada + n - 1n) / n, "ADA")} per option or more.`
+      : total! < minOrder(payUnit)
+        ? `Ask at least ${amt(minOrder(payUnit), payName, 0)} in total, the minimum order: ${amt((minOrder(payUnit) + n - 1n) / n, payName)} per option or more.`
         : undefined;
 
   const reason = settings?.current.paused
@@ -145,9 +152,11 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
           ? "Pick an expiry at least 10 minutes away."
           : undefined;
 
-  // Payoff at expiry, in ADA (see payoff.ts).
+  // Payoff at expiry, in ADA (see payoff.ts). A premium in dollars is counted
+  // in ADA at today's price (the strike when no price is available).
   const sizeAda = size ? num(size) : 0;
-  const { pl, breakeven } = writerPayoff(kind, sizeAda, num(net), K);
+  const netAda = payUnit === "lovelace" ? num(net) : num(net) / (price ?? K);
+  const { pl, breakeven } = writerPayoff(kind, sizeAda, netAda, K);
 
   const details = (built: BuiltTx) => {
     const position = labelled(built, "position");
@@ -156,17 +165,17 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
       ...(call
         ? [{ label: "Locked in your position, still staking to you", value: amt(position.lovelace ?? 0n, "ADA") }]
         : [
-            { label: "Locked in your position", value: amt(position[QUOTE] ?? 0n, "tUSD") },
+            { label: "Locked in your position", value: amt(position[settle.unit] ?? 0n, settle.name) },
             { label: "Position deposit, back when it ends", value: amt(position.lovelace ?? 0n, "ADA") },
           ]),
       { label: "Listing deposit, back when the listing closes", value: amt(listing.lovelace ?? 0n, "ADA") },
-      { label: `Options listed at ${amt(perOption!, "ADA")} each`, value: n.toString() },
+      { label: `Options listed at ${amt(perOption!, payName)} each`, value: n.toString() },
     ];
   };
 
   const sentence = (
     <>
-      Get paid <b>{amt(net, "ADA")}</b> as your options sell, to {call ? "sell" : "buy"} <b>{amt(size ?? 0n, "ADA", 0)}</b> at{" "}
+      Get paid <b>{amt(net, payName)}</b> as your options sell, to {call ? "sell" : "buy"} <b>{amt(size ?? 0n, "ADA", 0)}</b> at{" "}
       <b>{strike}</b> any time before <b>{dayText(expiryMs)}</b>.
     </>
   );
@@ -182,15 +191,16 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
     ? `${new Date(expiryMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (${relText(expiryMs)})`
     : undefined;
 
-  const noTusd = !call && address && tusdBal === 0n;
+  const noUsd = !call && address && usdBal === 0n;
   const id = `write-${kind}`;
 
   return (
     <Ticket
+      quoteName={settle.name}
       kind={kind}
       sentence={sentence}
       heroLabel="You get paid"
-      hero={{ value: net, unit: "ADA" }}
+      hero={{ value: net, unit: payName }}
       terms={{ strike, expiry: Number.isFinite(expiryMs) ? dayText(expiryMs) : "–", size: amt(size ?? 0n, "ADA", 0) }}
       expiry={{ at: Number.isFinite(expiryMs) ? expiryMs : Date.now(), state: "quote" }}
       chart={{ pl, strike: K, now: price, breakeven, lossLabel: call ? "Upside given up" : "Below the strike", unit: "ADA" }}
@@ -207,7 +217,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                 </>
               ),
             }
-          : { label: "If exercised", value: `You buy ${amt(size ?? 0n, "ADA", 0)} for ${amt(lockedTusd, "tUSD", 0)}` },
+          : { label: "If exercised", value: `You buy ${amt(size ?? 0n, "ADA", 0)} for ${amt(lockedUsd, settle.name, 0)}` },
       ]}
       inputsLocked={locked}
       inputs={
@@ -222,8 +232,8 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
               address
                 ? () => {
                     const step = n * BASE;
-                    // Calls leave about 5 ADA for deposits and the fee; puts are capped by the tUSD they lock.
-                    const room = call ? adaBal - 5_000_000n : (tusdBal * k.strikeDen) / k.strikeNum;
+                    // Calls leave about 5 ADA for deposits and the fee; puts are capped by the dollars they lock.
+                    const room = call ? adaBal - 5_000_000n : (usdBal * k.strikeDen) / k.strikeNum;
                     setSizeText(room > step ? (((room / step) * step) / BASE).toString() : "0");
                   }
                 : undefined
@@ -234,7 +244,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                 ? address
                   ? `Wallet: ${amt(adaBal, "ADA")}`
                   : undefined
-                : `Locks ${amt(lockedTusd, "tUSD")}${address ? ` · Wallet: ${amt(tusdBal, "tUSD")}` : ""}`
+                : `Locks ${amt(lockedUsd, settle.name)}${address ? ` · Wallet: ${amt(usdBal, settle.name)}` : ""}`
             }
           />
 
@@ -244,8 +254,31 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
               <PriceNow />
             </div>
 
+            {dollars.length > 1 && (
+              <div className="sw-wform__row">
+                <span className="sw-wform__label">Settles in</span>
+                <Chips
+                  label="Settles in"
+                  labelHidden
+                  grid={dollars.length}
+                  value={settle.unit}
+                  onChange={(v) => setSettlePick(v)}
+                  options={dollars.map((d) => ({
+                    value: d.unit,
+                    label: d.name,
+                    sub: d.name === "tUSDM" ? "Moneta's test USDM" : "Sworn's test dollar",
+                  }))}
+                />
+                <div className="sw-wform__hint">
+                  {call
+                    ? `If exercised, the strike is paid to you in ${settle.name}.`
+                    : `Your put is backed by ${settle.name}, locked at the strike.`}
+                </div>
+              </div>
+            )}
+
             <div className="sw-wform__row">
-              <span className="sw-wform__label">Strike, in tUSD per ADA</span>
+              <span className="sw-wform__label">Strike, in {settle.name} per ADA</span>
               <Chips
                 label="Strike"
                 labelHidden
@@ -260,7 +293,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
               {custom && (
                 <div className="sw-wform__custom">
                   <label className="sw-visually-hidden" htmlFor={`${id}-strike`}>
-                    Custom strike, in tUSD per ADA
+                    Custom strike, in {settle.name} per ADA
                   </label>
                   <div className={`sw-field${strikeError ? " sw-field--invalid" : ""}`}>
                     <span className="sw-field__prefix">$</span>
@@ -366,7 +399,16 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             </div>
 
             <div className="sw-wform__row">
-              <label className="sw-wform__label" htmlFor={`${id}-premium`}>
+              <span className="sw-wform__label">Buyers pay in</span>
+              <Chips
+                label="Buyers pay in"
+                labelHidden
+                grid={DOLLARS.length + 1}
+                value={payUnit}
+                onChange={(v) => setPayUnit(v)}
+                options={[...DOLLARS.map((d) => ({ value: d.unit, label: d.name })), { value: "lovelace", label: "ADA" }]}
+              />
+              <label className="sw-wform__label sw-wform__label--gap" htmlFor={`${id}-premium`}>
                 Premium you ask, per option
               </label>
               <div className={`sw-field${premiumError ? " sw-field--invalid" : ""}`}>
@@ -377,13 +419,13 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                   value={premiumText}
                   onChange={(e) => setPremiumText(e.target.value.replace(/,/g, ""))}
                 />
-                <span className="sw-field__unit">ADA</span>
+                <span className="sw-field__unit">{payName}</span>
               </div>
               {premiumError ? (
                 <div className="sw-wform__error">{premiumError}</div>
               ) : (
                 <div className="sw-wform__hint">
-                  {n.toString()} × {amt(perOption!, "ADA")} = <b>{amt(total!, "ADA")}</b> · you get <b>{amt(net, "ADA")}</b>{" "}
+                  {n.toString()} × {amt(perOption!, payName)} = <b>{amt(total!, payName)}</b> · you get <b>{amt(net, payName)}</b>{" "}
                   after the {Number(feeBps) / 100}% fee
                 </div>
               )}
@@ -397,24 +439,31 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             <Plug />
             Connect wallet
           </Button>
-        ) : noTusd ? (
-          <Button variant="ink" size="xl" block onClick={openFaucet}>
-            <BadgeDollarSign />
-            Get test dollars
-          </Button>
+        ) : noUsd ? (
+          settle.get ? (
+            <a className="sw-btn sw-btn--ink sw-btn--xl sw-btn--block" href={settle.get} target="_blank" rel="noreferrer">
+              <BadgeDollarSign />
+              {settle.getLabel}
+            </a>
+          ) : (
+            <Button variant="ink" size="xl" block onClick={openFaucet}>
+              <BadgeDollarSign />
+              Get test dollars
+            </Button>
+          )
         ) : (
           <TxAction
             slot={`write:${kind}`}
             label="Lock & list"
             caption="Signed in your wallet. Fully backed on-chain, no oracle."
             disabledReason={reason}
-            build={() => contract.writeAndList(series!, n, "lovelace", perOption!)}
+            build={() => contract.writeAndList(series!, n, payUnit, perOption!)}
             details={details}
             onReviewing={setLocked}
             doneText={() =>
               call
-                ? `Sworn. ${amt(size!, "ADA", 0)} locked until ${dayText(expiryMs)}, still staking to your pool. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
-                : `Sworn. ${amt(lockedTusd, "tUSD")} locked until ${dayText(expiryMs)}. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, "ADA")} each; you are paid as they sell.`
+                ? `Sworn. ${amt(size!, "ADA", 0)} locked until ${dayText(expiryMs)}, still staking to your pool. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, payName)} each; you are paid as they sell.`
+                : `Sworn. ${amt(lockedUsd, settle.name)} locked until ${dayText(expiryMs)}. ${n} option${n === 1n ? "" : "s"} listed at ${amt(perOption!, payName)} each; you are paid as they sell.`
             }
             onDone={onDone}
           />

@@ -3,7 +3,7 @@ import "./pages.css";
 import { useEffect, useRef, useState } from "react";
 import { paymentKeyHashOf } from "sworn-off-chain";
 
-import { explorer } from "../chain";
+import { dollarsText, explorer } from "../chain";
 import { amt, seriesLabel } from "../format";
 import {
   type Activity as Entry,
@@ -76,7 +76,7 @@ function describe(a: Entry): { pill: string; tone: PillTone; text: string } {
     case "fee":
       return { pill: "Fee", tone: "neutral", text: `Received the protocol fee on a sale of ${plural(a.units, "option")}` };
     case "faucet":
-      return { pill: "Test dollars", tone: "neutral", text: "Got test dollars from the faucet" };
+      return { pill: "Test dollars", tone: "neutral", text: `Received test dollars: ${dollarsText(a.dollars)}` };
     default:
       return { pill: "Other", tone: "neutral", text: "Another transaction from this wallet" };
   }
@@ -88,7 +88,7 @@ function change(a: Entry): string {
   const abs = (n: bigint) => (n < 0n ? -n : n);
   const parts: string[] = [];
   if (a.ada !== 0n) parts.push(`${sign(a.ada)}${amt(abs(a.ada), "ADA")}`);
-  if (a.tusd !== 0n) parts.push(`${sign(a.tusd)}${amt(abs(a.tusd), "tUSD")}`);
+  if (dollarsText(a.dollars)) parts.push(dollarsText(a.dollars, 2, true));
   if (a.options !== 0n) parts.push(`${sign(a.options)}${plural(abs(a.options), "option")}`);
   return parts.join(" · ") || "No change";
 }

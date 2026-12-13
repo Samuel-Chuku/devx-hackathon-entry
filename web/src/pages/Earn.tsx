@@ -76,7 +76,7 @@ export function Earn() {
               <div>
                 <div className="sw-steps__t">At expiry</div>
                 <div className="sw-steps__b">
-                  If ADA is above the strike, holders may buy your ADA at the strike and you are paid in tUSD.
+                  If ADA is above the strike, holders may buy your ADA at the strike and you are paid in dollars (tUSDM or tUSD, your choice).
                   Whatever is not exercised, you reclaim from Portfolio.
                 </div>
               </div>

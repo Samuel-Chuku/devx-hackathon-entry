@@ -21,14 +21,14 @@ Built for the Cardano DevX Hackathon by **Samuel Chuku / Hirving Labs**. Live on
 
 ## How to test in 5 minutes
 
-Everything runs on Cardano **preprod** with test money: test ADA from the Cardano faucet, and **tUSD**, Sworn's own test dollars (anyone can mint them; they stand in for a real stablecoin and have no value).
+Everything runs on Cardano **preprod** with test money: test ADA from the Cardano faucet, and test dollars. Options settle in **tUSDM**, [Moneta](https://moneta.global)'s official preprod USDM, by default, or in **tUSD**, Sworn's own open-faucet test dollar. Neither has value.
 
 ### On the site
 
 1. **Wallet.** Install [Eternl](https://eternl.io) or [Lace](https://www.lace.io) and switch it to the **Preprod** network. Writing needs an address with a stake key, which both give you by default.
 2. **Test ADA.** Get some from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (choose Preprod, paste your address). 100 tADA is plenty.
 3. **Open Sworn** at [sworn-jade.vercel.app](https://sworn-jade.vercel.app/). A short tour points at each button and says what it does (replay it from **Take the tour** in the sidebar). Connect your wallet.
-4. **Test dollars.** Press **Get test dollars** in the sidebar: 1,000 tUSD in one transaction.
+4. **Test dollars.** **Get tUSDM** in the sidebar opens [Moneta's tUSDM page](https://tusdm.moneta.global/) (scan with your wallet or paste your address). **Get test dollars** mints 1,000 tUSD in one transaction.
 5. **Try the three flows.** Each one shows its full cost before you sign, then a progress bar until it confirms (usually 20–40 s).
    - **Earn**: write a covered call (say 40 ADA, strike from the chips, 1 day) and press **Lock & list**. Open the transaction on Cardanoscan: the locked ADA sits at an address carrying **your own stake key**, so it keeps staking.
    - **Market** or **Protect**: buy an option someone else listed (there are listings from our test wallets; a wallet can't buy its own).
@@ -79,8 +79,8 @@ flowchart LR
 
 | | Call (Earn) | Put (Protect) |
 |---|---|---|
-| Writer locks | `unit_size` ADA per option | `unit_size × strike` tUSD per option |
-| Holder may, before expiry | pay the strike in tUSD, take the ADA | deliver the ADA, take the tUSD |
+| Writer locks | `unit_size` ADA per option | `unit_size × strike` dollars (tUSDM or tUSD) per option |
+| Holder may, before expiry | pay the strike in dollars, take the ADA | deliver the ADA, take the dollars |
 | After expiry | writer reclaims what is left | writer reclaims what is left |
 
 **Why it cannot default.** The mint rule only creates `n` options next to a new Position holding exactly `n` options' worth of collateral, and options are only burned as that collateral is released. Token supply never exceeds what is locked. Exercise reads no price: the holder decides whether it is worth it.
@@ -179,7 +179,10 @@ just -f off-chain/Justfile positions --mine
 just -f off-chain/Justfile --list                            # every command
 ```
 
-**tUSD is an unbacked test stand-in for USDCx.** It comes from an open faucet policy (`tusd_faucet`): anyone can mint up to 1,000 tUSD per transaction. It has no value and is never deployed to mainnet.
+**Two test dollars.** Options settle in either; each series records its own, and Settings' `quote_assets` lists those allowed. Premiums can be priced in ADA, tUSDM or tUSD, so buyers can pay in USDM too.
+
+- **tUSDM** is Moneta's official preprod USDM: CIP-68 fungible token `e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9` + `0014df10745553444d`, 6 decimals, from [tusdm.moneta.global](https://tusdm.moneta.global/). It is the app's default. `just -f off-chain/Justfile add-quote` adds it to Settings (deployer only; propose, then apply).
+- **tUSD** is Sworn's own unbacked test dollar from an open faucet policy (`tusd_faucet`): anyone can mint up to 1,000 per transaction. It is never deployed to mainnet.
 
 ## Preprod deployment
 
@@ -193,7 +196,9 @@ Deployed 2026-12-12 to Cardano **preprod** (`off-chain/deployment.preprod.json` 
 | Listing address (the whole market) | `addr_test1wztpswcu0q4kedwd0c56pwgx2l9pye7d2hzsmv97699lhhssylf30` |
 | Settings NFT policy id | `dc7424dcf3e56ef096520b984588eac9b7a936e95592a1e7da2352a9` |
 | Settings address | `addr_test1wrw8gfxu70jkauyk2g9es3vgatym02fka92e9g08mg3492gm03jny` |
-| Settings value | `{ paused: false, fee_bps: 1000 (10%), fee_address: deployer, quote_assets: [tUSD] }` |
+| Settings value | `{ paused: false, fee_bps: 1000 (10%), fee_address: deployer, quote_assets: [tUSD, tUSDM] }` |
+| tUSDM added to `quote_assets` (13 Dec) | propose [`ee160248…`](https://preprod.cardanoscan.io/transaction/ee160248568b22f6f7d4ebe0a8151abecb8d3b923fa0d2bbcf65aee0c0f59a0b), apply [`73a5c481…`](https://preprod.cardanoscan.io/transaction/73a5c481ba056abd4a1e8179530db8f7e03cc30eb070394d9b386844e27d2ad8) |
+| tUSDM (Moneta's official preprod USDM) | `e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9` + `0014df10745553444d` (CIP-68 333, 6 decimals) |
 | tUSD policy id (`tusd_faucet`) | `0db30015a6ae2e0e98e7e972d820ae1332ac83a431f4299307489599` (token name `tUSD`) |
 | Reference script `sworn_option` | `9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8#0` |
 | Reference script `sworn_listing` | `9f9f7e398209ff3ba7bb20b1ad54a5241a52e8b35cf91aef340994eb6234a8b8#1` |
@@ -255,7 +260,7 @@ Known limits: one listing per Fill and one Position per Exercise or Close transa
 ## What comes next
 
 1. **A security audit** of both validators (`sworn_option`, `sworn_listing`) and the contracts-library integration, by an independent Cardano auditor. Findings get fixed and published before any real funds are involved.
-2. **Mainnet deployment**, once the audit is clear: the same contracts with **USDCx** as the quote asset in place of the test-only tUSD, the 2-of-3 treasury, and conservative limits at launch.
+2. **Mainnet deployment**, once the audit is clear: the same contracts settling in **USDM** (as tUSDM does on preprod) and USDCx, the 2-of-3 treasury, and conservative limits at launch.
 3. **In the app:** selling options you hold back to the market (the library already does), and a fee waiver below a minimum so small trades carry no fee output.
 4. **More markets:** any Cardano native token can back a call, and market-maker tooling to write and quote series from the off-chain library.
 

@@ -44,9 +44,9 @@ function steps(connected: boolean): Step[] {
       phone: IN_MENU,
     },
     {
-      target: "faucet-usd",
+      target: "faucet-usdm",
       title: "Get test dollars",
-      body: "Mints 1,000 tUSD, Sworn's test dollars, in one transaction. You need them to buy protection and to exercise calls.",
+      body: "Options settle in tUSDM, Moneta's test USDM, by default: this opens Moneta's page to claim some. Sworn's own tUSD is one click away just below.",
       phone: IN_MENU,
     },
     {

@@ -50,7 +50,7 @@ describe("premiumFrom: what buyers paid this wallet", () => {
       inputs: [input(LISTING_ADDR, ada(2_000_000), myListing), input(OTHER, ada(50_000_000))],
       outputs: [output(LISTING_ADDR, ada(2_000_000)), output(ME, ada(9_000_000), tag), output(OTHER, ada(40_000_000))],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 9_000_000n, tusd: 0n });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 9_000_000n, dollars: {} });
   });
 
   it("takes the listing's returned deposit back off when the listing sells out", () => {
@@ -69,7 +69,7 @@ describe("premiumFrom: what buyers paid this wallet", () => {
         output(ME, [{ unit: "lovelace", quantity: "1200000" }, { unit: QUOTE, quantity: "18000000" }], tag),
       ],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 1_200_000n, tusd: 18_000_000n });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 1_200_000n, dollars: { [QUOTE]: 18_000_000n } });
   });
 
   it("does not count the protocol fee: a tagged payment from someone else's listing", () => {
@@ -80,7 +80,7 @@ describe("premiumFrom: what buyers paid this wallet", () => {
       inputs: [input(LISTING_ADDR, ada(2_000_000), theirs), input(OTHER, ada(50_000_000))],
       outputs: [output(LISTING_ADDR, ada(2_000_000)), output(OTHER, ada(9_000_000), tag), output(ME, ada(1_000_000), tag)],
     });
-    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, tusd: 0n });
+    expect(premiumFrom([t], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, dollars: {} });
   });
 
   it("ignores change (no datum), transactions without a listing, and reference inputs", () => {
@@ -93,7 +93,7 @@ describe("premiumFrom: what buyers paid this wallet", () => {
       inputs: [input(LISTING_ADDR, ada(2_000_000), myListing, { reference: true }), input(OTHER)],
       outputs: [output(ME, ada(9_000_000), tag)],
     });
-    expect(premiumFrom([change, noListing, referenced], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, tusd: 0n });
+    expect(premiumFrom([change, noListing, referenced], mine, LISTING_ADDR, MY_PKH)).toEqual({ ada: 0n, dollars: {} });
   });
 });
 
@@ -236,7 +236,7 @@ describe("activityFrom: every transaction in plain words", () => {
       inputs: [input(ME, ada(10_000_000))],
       outputs: [output(ME, [{ unit: "lovelace", quantity: "9800000" }, { unit: QUOTE, quantity: "1000000000" }])],
     });
-    expect(act(t)).toMatchObject({ kind: "faucet", tusd: 1_000_000_000n, ada: -200_000n });
+    expect(act(t)).toMatchObject({ kind: "faucet", dollars: { [QUOTE]: 1_000_000_000n }, ada: -200_000n });
   });
 
   it("anything else is 'other', with the wallet's change still shown", () => {
@@ -248,7 +248,7 @@ describe("activityFrom: every transaction in plain words", () => {
 describe("matchesActivity (the Activity filter)", () => {
   const call = { kind: "call" } as Series;
   const put = { kind: "put" } as Series;
-  const e = (kind: Activity["kind"], series?: Series): Activity => ({ hash: kind, time: 0, kind, series, ada: 0n, tusd: 0n, options: 0n });
+  const e = (kind: Activity["kind"], series?: Series): Activity => ({ hash: kind, time: 0, kind, series, ada: 0n, dollars: {}, options: 0n });
 
   it("keeps everything with no filter", () => {
     for (const a of [e("wrote", call), e("faucet"), e("other"), e("fee", put)])

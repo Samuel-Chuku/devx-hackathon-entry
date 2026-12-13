@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { collateral, paymentKeyHashOf } from "sworn-off-chain";
 
-import { read } from "./chain";
+import { type Dollars, read } from "./chain";
 import { eventsFrom, type HistTx, premiumFrom, type PromiseEvent, recentTxs } from "./history";
 import type { Market } from "./market";
 import { useWallet } from "./wallet";
@@ -18,10 +18,10 @@ export type Mine = {
   /** This wallet's payment key hash. */
   me: string;
   lockedAda: bigint;
-  lockedTusd: bigint;
+  lockedDollars: Dollars;
   livePositions: number;
   earnedAda: bigint;
-  earnedTusd: bigint;
+  earnedDollars: Dollars;
   puts: bigint;
   putsCoverAda: bigint;
   /** Option tokens held, by series id. */
@@ -60,11 +60,11 @@ export function useMine(market: Market): Mine | undefined {
     (p) => p.position.writer === me && p.position.outstanding > 0n && p.position.series.expiry > now,
   );
   let lockedAda = 0n;
-  let lockedTusd = 0n;
+  const lockedDollars: Dollars = {};
   for (const p of mineLive) {
     const c = collateral(p.position.series);
     if (c.unit === "lovelace") lockedAda += c.perToken * p.position.outstanding;
-    else lockedTusd += c.perToken * p.position.outstanding;
+    else lockedDollars[c.unit] = (lockedDollars[c.unit] ?? 0n) + c.perToken * p.position.outstanding;
   }
   let puts = 0n;
   let putsCoverAda = 0n;
@@ -75,15 +75,15 @@ export function useMine(market: Market): Mine | undefined {
       putsCoverAda += n * s.unitSize;
     }
   }
-  const earned = txs ? premiumFrom(txs, addresses, contract.listingAddress(), me) : { ada: 0n, tusd: 0n };
+  const earned = txs ? premiumFrom(txs, addresses, contract.listingAddress(), me) : { ada: 0n, dollars: {} as Dollars };
   return {
     loading: market.loading || held === undefined || txs === undefined,
     me,
     lockedAda,
-    lockedTusd,
+    lockedDollars,
     livePositions: mineLive.length,
     earnedAda: earned.ada,
-    earnedTusd: earned.tusd,
+    earnedDollars: earned.dollars,
     puts,
     putsCoverAda,
     held: held ?? new Map(),
