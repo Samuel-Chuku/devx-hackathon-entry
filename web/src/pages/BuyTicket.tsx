@@ -2,20 +2,21 @@ import type { BuiltTx } from "@meshsdk/core";
 import { useEffect, useState } from "react";
 import { collateral, fillFee, paymentKeyHashOf, type PositionUtxo, seriesId, strikePay } from "sworn-off-chain";
 
-import { assetName } from "../chain";
+import { assetName, DOLLARS } from "../chain";
 import { labelled } from "../cost";
-import { amt, BASE, dayText, leftText, shortAddr, strikeUsd, usdFine } from "../format";
+import { amt, BASE, dayText, leftText, shortAddr, shortAmount, strikeUsd, usdFine } from "../format";
 import { useTxTimes } from "../history";
-import type { MarketListing } from "../market";
+import { type MarketListing, payChoices } from "../market";
 import { buyerPayoff, meetsMinOrder, minOrder, minUnits as minUnitsFor } from "../payoff";
 import { useAdaPrice } from "../price";
 import { useShell } from "../shell/Shell";
-import { Button, Stepper } from "../ui/controls";
+import { Button, Chips, Stepper } from "../ui/controls";
 import { liveState, useMinute } from "../ui/display";
 import { Clock, Plug } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
+import { TokenIcon } from "../ui/TokenIcon";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -34,10 +35,16 @@ export function BuyTicket({
   l,
   positions,
   onDone,
+  listings = [],
+  onPick,
 }: {
   l: MarketListing;
   positions: PositionUtxo[];
   onDone: () => void;
+  /** Every live listing, to offer this same option priced in other tokens. */
+  listings?: MarketListing[];
+  /** Switch the ticket to another listing (Pay with). */
+  onPick?: (l: MarketListing) => void;
 }) {
   const { contract, settings, address, balances } = useWallet();
   const { openWallet } = useShell();
@@ -54,6 +61,11 @@ export function BuyTicket({
   const from = pos ? times.get(pos.utxo.input.txHash) : undefined;
 
   const asset = assetName(l.listing.priceAsset);
+  // Pay with: this same option, one listing per token (the current one for
+  // its own token, else the cheapest). A listing takes only its own token.
+  const me = address ? paymentKeyHashOf(address) : undefined;
+  const byToken = payChoices(l, listings, me);
+  const payOptions = [...DOLLARS.map((d) => d.unit), "lovelace"].filter((u) => byToken.has(u));
   const premium = units * l.listing.pricePerUnit;
   const feeBps = settings?.current.feeBps ?? 1000n;
   const fee = fillFee(premium, feeBps);
@@ -157,6 +169,34 @@ export function BuyTicket({
       inputs={
         <div>
           <PriceNow compact />
+          <div className="sw-paywith">
+            <span className="sw-label">Pay with</span>
+            <Chips
+              label="Pay with"
+              labelHidden
+              grid={payOptions.length}
+              value={l.listing.priceAsset}
+              onChange={(u) => {
+                const next = byToken.get(u);
+                if (next && next !== l) onPick?.(next);
+              }}
+              options={payOptions.map((u) => ({
+                value: u,
+                label: (
+                  <span className="sw-tokenlabel">
+                    <TokenIcon unit={u} />
+                    {assetName(u)}
+                  </span>
+                ),
+                sub: `${amt(byToken.get(u)!.listing.pricePerUnit, "").trim()} each${
+                  address ? ` · you hold ${shortAmount(balances.get(u) ?? 0n)}` : ""
+                }`,
+              }))}
+            />
+            {payOptions.length === 1 && (
+              <div className="sw-hint">This option is for sale in {asset} only. Each listing takes its own token.</div>
+            )}
+          </div>
           <Stepper label={`Options to buy, of ${l.units}`} value={units} onChange={setUnits} min={1n} max={l.units} />
           <div className="sw-hint">
             {amt(l.listing.pricePerUnit, asset)} each · {seriesLabel(s)}

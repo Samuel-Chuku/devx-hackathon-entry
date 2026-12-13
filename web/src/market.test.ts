@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Series } from "sworn-off-chain";
 
 import { QUOTE, TUSDM } from "./chain";
-import { groupListings, listingKey, type MarketListing } from "./market";
+import { groupListings, listingKey, type MarketListing, payChoices } from "./market";
 
 // Market and Protect: which listings show, how they group, which comes first.
 
@@ -78,5 +78,20 @@ describe("groupListings", () => {
 
   it("keys a listing by its output reference", () => {
     expect(listingKey(ls[0]!)).toMatch(/^[0-9a-f]{64}#0$/);
+  });
+});
+
+describe("payChoices (the buy ticket's Pay with)", () => {
+  it("one listing per token for the same option: the current one, else the cheapest; not your own, not other series", () => {
+    const cur = listing(callSoon, 5_000_000n, QUOTE);
+    const usdmDear = listing(callSoon, 6_000_000n, TUSDM);
+    const usdmCheap = listing(callSoon, 4_000_000n, TUSDM);
+    const adaMine = { ...listing(callSoon, 30_000_000n), listing: { ...listing(callSoon, 30_000_000n).listing, seller: "me" } } as MarketListing;
+    const otherSeries = listing(callLater, 1_000_000n, "lovelace");
+    const cheaperTusd = listing(callSoon, 1_000_000n, QUOTE);
+    const m = payChoices(cur, [cur, usdmDear, usdmCheap, adaMine, otherSeries, cheaperTusd], "me");
+    expect([...m.keys()].sort()).toEqual([QUOTE, TUSDM].sort());
+    expect(m.get(QUOTE)).toBe(cur);
+    expect(m.get(TUSDM)).toBe(usdmCheap);
   });
 });

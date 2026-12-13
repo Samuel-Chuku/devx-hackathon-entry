@@ -85,3 +85,20 @@ export function groupListings(listings: MarketListing[], now: bigint, kind: Kind
         Number(a[0]!.series!.strikeNum * b[0]!.series!.strikeDen - b[0]!.series!.strikeNum * a[0]!.series!.strikeDen),
     );
 }
+
+/**
+ * Pay with: the same option for sale in each token, one listing per token.
+ * The current listing stands for its own token; for the others, the cheapest
+ * listing that is not the buyer's own (`me`, a payment key hash).
+ */
+export function payChoices(current: MarketListing, listings: MarketListing[], me?: string): Map<string, MarketListing> {
+  const id = current.series ? seriesId(current.series) : undefined;
+  const out = new Map<string, MarketListing>([[current.listing.priceAsset, current]]);
+  for (const x of listings) {
+    if (x === current || !x.series || seriesId(x.series) !== id) continue;
+    if (x.listing.priceAsset === current.listing.priceAsset || (me && x.listing.seller === me)) continue;
+    const have = out.get(x.listing.priceAsset);
+    if (!have || x.listing.pricePerUnit < have.listing.pricePerUnit) out.set(x.listing.priceAsset, x);
+  }
+  return out;
+}

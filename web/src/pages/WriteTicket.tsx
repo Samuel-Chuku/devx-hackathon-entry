@@ -6,7 +6,7 @@ import { type OptionKind, type Series, strikePay, termsError } from "sworn-off-c
 
 import { allowedDollars, assetName, DOLLARS } from "../chain";
 import { labelled } from "../cost";
-import { amt, BASE, dayText, parse6, parseStrike, relText, strikeUsd, usd, usdFine } from "../format";
+import { amt, BASE, dayText, parse6, parseStrike, relText, shortAmount, strikeUsd, usd, usdFine } from "../format";
 import { minOrder, writerPayoff } from "../payoff";
 import { MIN_UNIT, nextCount, splits as splitsInto, strikeTooPrecise } from "../terms";
 import { useShell } from "../shell/Shell";
@@ -272,7 +272,11 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                         {d.name}
                       </span>
                     ),
-                    sub: d.name === "tUSDM" ? "Moneta's test USDM" : "Sworn's test dollar",
+                    sub: address
+                      ? `you hold ${shortAmount(balances.get(d.unit) ?? 0n)}`
+                      : d.name === "tUSDM"
+                        ? "Moneta's test USDM"
+                        : "Sworn's test dollar",
                   }))}
                 />
                 <div className="sw-wform__hint">
@@ -420,6 +424,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                       {assetName(u)}
                     </span>
                   ),
+                  sub: address ? `you hold ${shortAmount(balances.get(u) ?? 0n)}` : undefined,
                 }))}
               />
               <label className="sw-wform__label sw-wform__label--gap" htmlFor={`${id}-premium`}>

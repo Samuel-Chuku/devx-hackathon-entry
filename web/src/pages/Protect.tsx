@@ -172,7 +172,14 @@ export function Protect() {
       {mode === "write" ? (
         <WriteTicket kind="put" price={price} onDone={reload} />
       ) : (
-        <BuyTicket key={listingKey(current!)} l={current!} positions={market.positions} onDone={reload} />
+        <BuyTicket
+          key={listingKey(current!)}
+          l={current!}
+          positions={market.positions}
+          onDone={reload}
+          listings={market.listings}
+          onPick={(l) => setSelected(listingKey(l))}
+        />
       )}
     </div>
   );

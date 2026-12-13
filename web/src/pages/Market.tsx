@@ -94,7 +94,14 @@ export function Market() {
           empty="No live listings right now."
         />
       </div>
-      {current && <BuyTicket key={listingKey(current)} l={current} positions={market.positions} onDone={() => void market.reload()} />}
+      {current && <BuyTicket
+          key={listingKey(current)}
+          l={current}
+          positions={market.positions}
+          onDone={() => void market.reload()}
+          listings={market.listings}
+          onPick={(l) => setSelected(listingKey(l))}
+        />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   BadgeDollarSign,
   ChartCandlestick,
   Check,
+  ChevronDown,
   Clock,
   HandCoins,
   Umbrella,
@@ -332,5 +333,175 @@ export function ThreeWays() {
         </div>
       ))}
     </div>
+  );
+}
+
+const FAQ: { q: string; a: ReactNode }[] = [
+  {
+    q: "What does it cost, and who pays the fee?",
+    a: (
+      <>
+        Buyers pay the listed premium and nothing more for the option. The protocol fee is 10% of the premium, taken from
+        the seller's side and sent to a 2-of-3 treasury. Every transaction also has a small Cardano network fee and
+        refundable deposits (min-ADA). The app shows the full change to your wallet before you sign.
+      </>
+    ),
+  },
+  {
+    q: "Can the writer fail to pay me?",
+    a: (
+      <>
+        No. The contract only mints an option next to the full collateral behind it: the ADA for a call, the dollars for a
+        put. That collateral stays locked until the option is exercised, closed or expires, so the payout is already
+        on-chain when you buy.
+      </>
+    ),
+  },
+  {
+    q: "Does my ADA keep staking while it is locked?",
+    a: (
+      <>
+        Yes. A position sits at an address carrying your own stake key, and the contract refuses any move that changes
+        it. Cardano counts that ADA in your stake, so it earns your rewards and counts toward your vote. Delegate in your
+        wallet as usual; Portfolio shows your stake key and the ADA locked under it.
+      </>
+    ),
+  },
+  {
+    q: "How is the price set if there is no oracle?",
+    a: (
+      <>
+        People set every price. Writers choose the strike, expiry and premium; buyers decide whether it is fair, with the
+        live ADA price shown beside every choice. Exercising swaps assets at the strike, and the contract only checks the
+        amounts and the date. A holder exercises only when it beats the market.
+      </>
+    ),
+  },
+  {
+    q: "What is the most I can lose?",
+    a: (
+      <>
+        As a buyer, the premium you paid, shown before you sign. As a call writer, the gains above your strike: you keep
+        the premium either way. As a put writer, you may have to buy ADA at the strike when it trades lower, minus the
+        premium you were paid.
+      </>
+    ),
+  },
+  {
+    q: "What happens at expiry?",
+    a: (
+      <>
+        Holders can exercise any time before expiry; nothing happens automatically. After expiry, options that were not
+        exercised are worthless, and the writer reclaims whatever collateral is left from Portfolio. A writer can also
+        close early by returning their own unsold or bought-back options.
+      </>
+    ),
+  },
+  {
+    q: "Can Sworn freeze my funds?",
+    a: (
+      <>
+        No. The admin can pause new writes and new sales. Exercising, closing early, reclaiming and cancelling never
+        check that switch, so every way out works even while Sworn is paused.
+      </>
+    ),
+  },
+  {
+    q: "Which tokens can I use, and is it on mainnet?",
+    a: (
+      <>
+        Options settle in tUSDM, Moneta's test USDM, or tUSD, Sworn's own test dollar, and premiums can be paid in either
+        or in ADA. Sworn runs on the preprod test network today and is not audited. The plan is an independent audit,
+        then mainnet with USDM, DJED, iUSD and USDCx.
+      </>
+    ),
+  },
+];
+
+/** Questions people ask first, as an accordion (native details, no script). */
+export function LandingFaq({ Reveal }: { Reveal: (p: { children: ReactNode }) => ReactNode }) {
+  return (
+    <div className="sw-land__section">
+      <Reveal>
+        <h2>Questions</h2>
+        <div className="sw-faq">
+          {FAQ.map((f, i) => (
+            <details key={f.q} className="sw-faq__item" open={i === 0}>
+              <summary>
+                <span>{f.q}</span>
+                <ChevronDown size={18} />
+              </summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </Reveal>
+    </div>
+  );
+}
+
+const BLOB = `${REPO}/blob/main`;
+
+/** The landing footer: brand, links, and what this is. */
+export function LandingFooter() {
+  return (
+    <footer className="sw-lfoot">
+      <div className="sw-lfoot__in">
+        <div className="sw-lfoot__brand">
+          <a className="sw-lfoot__logo" href="#" aria-label="Sworn, home">
+            <img src="/brand/logo-mark.svg" alt="" width={28} height={28} />
+            <span>sworn</span>
+          </a>
+          <p>Options on Cardano that cannot default, need no oracle and never liquidate. Your ADA keeps staking.</p>
+        </div>
+        <nav className="sw-lfoot__col" aria-label="App">
+          <h3>App</h3>
+          <a href="#earn">Earn</a>
+          <a href="#protect">Protect</a>
+          <a href="#market">Market</a>
+          <a href="#portfolio">Portfolio</a>
+          <a href="#activity">Activity</a>
+        </nav>
+        <nav className="sw-lfoot__col" aria-label="Build">
+          <h3>Build</h3>
+          <a href={REPO} target="_blank" rel="noreferrer">
+            Code on GitHub
+          </a>
+          <a href={`${REPO}#how-to-test-in-5-minutes`} target="_blank" rel="noreferrer">
+            Test it in 5 minutes
+          </a>
+          <a href={`${BLOB}/spec/sworn.md`} target="_blank" rel="noreferrer">
+            Specification
+          </a>
+          <a href={`${BLOB}/docs/test-report.md`} target="_blank" rel="noreferrer">
+            Test report
+          </a>
+          <a href={`${BLOB}/docs/pitch/sworn-pitch.pdf`} target="_blank" rel="noreferrer">
+            Pitch deck
+          </a>
+        </nav>
+        <nav className="sw-lfoot__col" aria-label="Preprod">
+          <h3>Preprod</h3>
+          <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">
+            Get test ADA
+          </a>
+          <a href="https://tusdm.moneta.global/" target="_blank" rel="noreferrer">
+            Get tUSDM
+          </a>
+          <a href={`${REPO}#preprod-deployment`} target="_blank" rel="noreferrer">
+            Contract addresses
+          </a>
+          <a href="https://preprod.cardanoscan.io" target="_blank" rel="noreferrer">
+            Cardanoscan (preprod)
+          </a>
+        </nav>
+      </div>
+      <div className="sw-lfoot__base">
+        <span>Built by Samuel Chuku · Hirving Labs, for the Cardano DevX Hackathon.</span>
+        <span>
+          A prototype on the preprod test network, not audited. tUSDM and tUSD are test tokens with no value.
+        </span>
+      </div>
+    </footer>
   );
 }
