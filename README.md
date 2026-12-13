@@ -2,7 +2,7 @@
 
 **Options on Cardano that cannot default, need no oracle and never liquidate.**
 
-**Try it live on preprod: [sworn-jade.vercel.app](https://sworn-jade.vercel.app/)** · [How to test in 5 minutes](#how-to-test-in-5-minutes)
+**Try it live on preprod: [sworn-jade.vercel.app](https://sworn-jade.vercel.app/)** · **Pitch deck:** [docs/pitch/sworn-pitch.pdf](docs/pitch/sworn-pitch.pdf) · [How to test in 5 minutes](#how-to-test-in-5-minutes)
 
 ## The problem
 
@@ -18,6 +18,10 @@ Sworn lets anyone sell or buy fully collateralised options on Cardano. A writer 
 - **Sworn Protect**: "Insure your ADA below a price until a date, for a fee you know upfront." Buy puts that dollar holders have written, or write one yourself and get paid for it.
 
 Built for the Cardano DevX Hackathon by **Samuel Chuku / Hirving Labs**. Live on **preprod**; every address, policy id and transaction is listed [below](#preprod-deployment).
+
+## Team
+
+Samuel Chuku, Hirving Labs (solo builder). GitHub @Samuel-Chuku · X @0xpixy.
 
 ## How to test in 5 minutes
 
@@ -145,7 +149,7 @@ The components meet only through `blueprint/plutus.json` and `.env` (the [cardan
 | Aiken (82 checks) | One test per rule in design §14, each written next to a valid transaction that it breaks in exactly one way. Every rule was **mutation-checked**: deleting it in a scratch copy turns its own test red. |
 | Off-chain unit (33) | Datum encodings, the series-id golden vector, strike and fee arithmetic, stake-key handling, Settings, the tUSD faucet. |
 | Devnet end-to-end | The full call and put lifecycle on a real local chain: Earn → Fill → Exercise → Cancel → Close → Reclaim after expiry, with **every token balance asserted exactly**. |
-| Web (66) | The full cost before signing; the payoff and breakeven of every ticket (a buyer never loses more than the premium); the minimum order; Portfolio's history (premium earned, exercises, closes, reclaims; protocol fees never counted as premium); the Activity page's reading of each transaction and its filter; transaction results outliving the row that started them; listing order; number formats. **Mutation-checked** as well: 12 deliberate breaks, each caught. |
+| Web (74) | The full cost before signing; the payoff and breakeven of every ticket (a buyer never loses more than the premium); the minimum order; Portfolio's history (premium earned, exercises, closes, reclaims; protocol fees never counted as premium); the Activity page's reading of each transaction and its filter; transaction results outliving the row that started them; listing order; number formats. **Mutation-checked** as well: 12 deliberate breaks, each caught. |
 | Preprod | The scripted demo: 17 transactions on real wallets, [listed below](#scripted-demo-on-preprod). |
 
 `just test` runs all of it, the devnet included, in about two minutes. The rule-by-rule results, the mutation check and what is not covered by automated tests are in [`docs/test-report.md`](docs/test-report.md).
