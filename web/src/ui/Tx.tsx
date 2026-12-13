@@ -99,6 +99,13 @@ export function useTx(props: TxProps) {
       set({ kind: "waiting", txHash: b.txHash, since });
       await waitConfirmed(b.txHash);
       await refresh();
+      // The chain service can lag the confirmation by a few seconds for the
+      // wallet's addresses: read again shortly, so no row stays stale.
+      for (const ms of [5_000, 15_000])
+        setTimeout(() => {
+          void refresh();
+          props.onDone?.();
+        }, ms);
       settle();
       const result = { txHash: b.txHash, text: props.doneText(b), art: props.doneArt, at: Date.now() };
       if (props.slot) {

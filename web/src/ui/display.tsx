@@ -145,7 +145,7 @@ export function ExpiryBar({ from, expiry, state }: { from?: number; expiry: bigi
 }
 
 /** Table-size expiry bar (§11): 120px track, countdown under it. */
-export function ExpiryMini({ from, expiry, state }: { from?: number; expiry: bigint | number; state: PromiseState }) {
+export function ExpiryMini({ from, expiry, state, text: override }: { from?: number; expiry: bigint | number; state: PromiseState; text?: string }) {
   const now = useMinute();
   const end = Number(expiry);
   const frac =
@@ -154,7 +154,7 @@ export function ExpiryMini({ from, expiry, state }: { from?: number; expiry: big
       : from === undefined
         ? 0
         : Math.min(1, Math.max(0, (now - from) / Math.max(1, end - from)));
-  const text = state === "closed" ? `Expired ${dayText(end)}` : state === "exercised" ? "Exercised" : leftText(end, now);
+  const text = override ?? (state === "closed" ? `Expired ${dayText(end)}` : state === "exercised" ? "Exercised" : leftText(end, now));
   return (
     <div className="sw-expiry-mini">
       <div className="sw-expiry__track" role="progressbar" aria-label="Time to expiry" aria-valuenow={Math.round(frac * 100)}>

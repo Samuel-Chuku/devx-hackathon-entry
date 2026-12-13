@@ -11,12 +11,13 @@ import { type Mine, useMine } from "../mine";
 import { PageHead, useShell } from "../shell/Shell";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Amount, Empty, ExpiryMini, liveState, Notice, useMinute } from "../ui/display";
-import { ArrowUpRight, Plug } from "../ui/icons";
+import { ArrowUpRight, ChevronDown, Plug } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
 import { LoadingRows, RowWithDetail, SeriesCell, TableCard } from "../ui/Table";
 import { TxResults, useTx } from "../ui/Tx";
 import { useWallet } from "../wallet";
 import { MyStats } from "./MyStats";
+import { OptionDetails } from "./OptionDetails";
 import { StakeCard } from "./StakeCard";
 
 // Portfolio: what this wallet has sworn (positions it wrote), the options it
@@ -196,6 +197,7 @@ function PromisesTable({ positions, mine, loading }: { positions: PositionUtxo[]
 
 function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint; from?: number; onDone: () => void }) {
   const { contract } = useWallet();
+  const [open, setOpen] = useState(false);
   const now = useMinute();
   const { series, outstanding } = p.position;
   const c = collateral(series);
@@ -244,11 +246,17 @@ function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint;
     <RowWithDetail
       cols={5}
       closed={state === "closed"}
-      regions={[reclaim.region, close.region]}
+      regions={[
+        open && <OptionDetails key="details" s={series} positions={[p]} policyId={contract!.policyId} as="writer" />,
+        reclaim.region,
+        close.region,
+      ]}
       cells={
         <>
           <td>
-            <SeriesCell s={series} closed={expired} />
+            <DetailsToggle open={open} onToggle={() => setOpen(!open)}>
+              <SeriesCell s={series} closed={expired} />
+            </DetailsToggle>
           </td>
           <td className="sw-num">
             <Amount value={locked} unit={name} promise={state === "live" || state === "expiring"} closed={state === "closed"} />
@@ -263,7 +271,12 @@ function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint;
             <span className="sw-sub">{held > 0n ? `${held} held by you` : "options"}</span>
           </td>
           <td className="sw-num">
-            <ExpiryMini from={from} expiry={series.expiry} state={state} />
+            <ExpiryMini
+              from={from}
+              expiry={series.expiry}
+              state={state}
+              text={outstanding === 0n && !expired ? `None outstanding · ends ${dayText(series.expiry)}` : undefined}
+            />
           </td>
           <td className="sw-act">{reclaimable ? reclaim.button : close.button}</td>
         </>
@@ -320,7 +333,7 @@ function OptionsTable({
                 .reduce((m, p) => (p.position.outstanding > m ? p.position.outstanding : m), 0n);
               const tx = firstTx(s);
               return (
-                <HeldRow key={id} s={s} held={n} maxOut={maxOut} from={tx ? times.get(tx) : undefined} onDone={mine.reload} />
+                <HeldRow key={id} s={s} held={n} maxOut={maxOut} from={tx ? times.get(tx) : undefined} onDone={mine.reload} positions={market} />
               );
             })
           )}
@@ -330,8 +343,23 @@ function OptionsTable({
   );
 }
 
-function HeldRow({ s, held, maxOut, from, onDone }: { s: Series; held: bigint; maxOut: bigint; from?: number; onDone: () => void }) {
+function HeldRow({
+  s,
+  held,
+  maxOut,
+  from,
+  onDone,
+  positions,
+}: {
+  s: Series;
+  held: bigint;
+  maxOut: bigint;
+  from?: number;
+  onDone: () => void;
+  positions: PositionUtxo[];
+}) {
   const { contract, balances } = useWallet();
+  const [open, setOpen] = useState(false);
   const now = useMinute();
   const d = delivery(s);
   const c = collateral(s);
@@ -373,11 +401,16 @@ function HeldRow({ s, held, maxOut, from, onDone }: { s: Series; held: bigint; m
   return (
     <RowWithDetail
       cols={5}
-      regions={[exercise.region]}
+      regions={[
+        open && <OptionDetails key="details" s={s} held={held} positions={positions} policyId={contract!.policyId} as="holder" />,
+        exercise.region,
+      ]}
       cells={
         <>
           <td>
-            <SeriesCell s={s} />
+            <DetailsToggle open={open} onToggle={() => setOpen(!open)}>
+              <SeriesCell s={s} />
+            </DetailsToggle>
           </td>
           <td className="sw-num">
             {held.toString()}
@@ -390,7 +423,9 @@ function HeldRow({ s, held, maxOut, from, onDone }: { s: Series; held: bigint; m
           <td className="sw-num">
             <ExpiryMini from={from} expiry={s.expiry} state={state} />
           </td>
-          <td className="sw-act">{state !== "closed" && exercise.button}</td>
+          <td className="sw-act">
+            {state === "closed" ? null : units === 0n ? <span className="sw-sub">Nothing left to exercise</span> : exercise.button}
+          </td>
         </>
       }
     />
@@ -552,5 +587,15 @@ function ExpiredHeldTable({ held }: { held: [Series, bigint][] }) {
         </tbody>
       </table>
     </TableCard>
+  );
+}
+
+/** The series cell as a button that opens the row's details (OptionDetails). */
+function DetailsToggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="sw-rowtoggle" aria-expanded={open} onClick={onToggle} title={open ? "Hide details" : "Show details"}>
+      {children}
+      <ChevronDown size={16} className="sw-rowtoggle__chev" />
+    </button>
   );
 }
