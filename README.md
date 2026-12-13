@@ -260,9 +260,16 @@ Known limits: one listing per Fill and one Position per Exercise or Close transa
 ## What comes next
 
 1. **A security audit** of both validators (`sworn_option`, `sworn_listing`) and the contracts-library integration, by an independent Cardano auditor. Findings get fixed and published before any real funds are involved.
-2. **Mainnet deployment**, once the audit is clear: the same contracts settling in **USDM** (as tUSDM does on preprod) and USDCx, the 2-of-3 treasury, and conservative limits at launch.
-3. **In the app:** selling options you hold back to the market (the library already does), and a fee waiver below a minimum so small trades carry no fee output.
-4. **More markets:** any Cardano native token can back a call, and market-maker tooling to write and quote series from the off-chain library.
+2. **Mainnet deployment**, once the audit is clear: the same contracts, the 2-of-3 treasury, and conservative limits at launch.
+3. **Every major Cardano stablecoin.** Options can settle in, and premiums can be paid in, any stablecoin Cardano holders already use:
+   - **USDM** (Moneta), live on preprod today as tUSDM;
+   - **DJED**, the over-collateralised stablecoin by COTI and IOG;
+   - **iUSD**, Indigo's synthetic dollar;
+   - **USDCx**, as it reaches Cardano.
+
+   Adding one needs no new contract: each option records its own quote token, and Settings' `quote_assets` is a list, so a new stablecoin is one governance change (`just add-quote <unit>`, as tUSDM was added on 13 Dec). More stablecoins means more dollar holders who can write puts, and more ways for buyers to pay.
+4. **In the app:** selling options you hold back to the market (the library already does), and a fee waiver below a minimum so small trades carry no fee output.
+5. **More markets:** any Cardano native token can back a call, and market-maker tooling to write and quote series from the off-chain library.
 
 ## Repository layout
 
