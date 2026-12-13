@@ -1,7 +1,7 @@
 import "./tx.css";
 
 import type { BuiltTx } from "@meshsdk/core";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { assetName, explorer, isDollar, waitConfirmed } from "../chain";
 import { builtDelta } from "../cost";
@@ -152,7 +152,7 @@ export function useTx(props: TxProps) {
   if (phase.kind === "review") {
     const stale = phase.epoch !== epoch;
     region = (
-      <div className="sw-tx">
+      <Reveal className="sw-tx">
         <div className="sw-txr sw-txr--review" aria-live="polite">
           <div className="sw-txr__title">Before you sign: {props.label}</div>
           <Facts rows={[...(props.details?.(phase.built) ?? []), ...totals(phase.built, addresses)]} />
@@ -172,7 +172,7 @@ export function useTx(props: TxProps) {
           )}
         </div>
         {stale && <div className="sw-tx__caption">Your wallet changed since this review was built.</div>}
-      </div>
+      </Reveal>
     );
   } else if (phase.kind === "signing" || phase.kind === "submitting" || phase.kind === "waiting") {
     // Something is happening: a sliding bar and a running count of seconds,
@@ -256,6 +256,31 @@ export function TxResults({ prefixes }: { prefixes: string[] }) {
   );
 }
 
+/**
+ * Brings what just appeared into view: a review, a transaction in flight or
+ * its result often opens below the fold (a row's detail, the foot of a
+ * ticket), and the next step must not need a hunt.
+ */
+function useScrollIntoView(ref: RefObject<HTMLElement>, key: unknown) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
+function Reveal({ className, children }: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useScrollIntoView(ref, true);
+  return (
+    <div className={className} ref={ref}>
+      {children}
+    </div>
+  );
+}
+
 /** How long a success message stays before it clears itself (hover pauses it). */
 export const DONE_MS = 12_000;
 
@@ -293,6 +318,8 @@ function Region({
   shownAt?: number;
   children: ReactNode;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useScrollIntoView(box, kind);
   // The meter counts from when this message first appeared, never from
   // when its box was mounted.
   const [gone] = useState(() => (shownAt ? Math.min(Math.max(0, Date.now() - shownAt), meterMs ?? 0) : 0));
@@ -304,7 +331,7 @@ function Region({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meterMs]);
   return (
-    <div className={`sw-txr sw-txr--${kind}${meterMs ? " sw-txr--metered" : ""}`} role="status" aria-live="polite">
+    <div ref={box} className={`sw-txr sw-txr--${kind}${meterMs ? " sw-txr--metered" : ""}`} role="status" aria-live="polite">
       <div className="sw-txr__row">
         {kind === "done" && art && art !== "none" ? (
           <Illustration name={art} width={96} height={72} />

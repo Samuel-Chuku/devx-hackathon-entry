@@ -2,7 +2,7 @@ import { BrowserWallet, deserializeAddress } from "@meshsdk/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { SettingsState, SwornContract } from "sworn-off-chain";
 
-import { contractFor, NETWORK_ID, read, readSettings } from "./chain";
+import { contractFor, NETWORK_ID, provider, read, readSettings } from "./chain";
 
 // The connected CIP-30 wallet and what the pages need from it: its address,
 // its stake key (Positions keep the collateral's stake with the writer), its
@@ -77,18 +77,50 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     try {
       setSettings(await readSettings());
       if (!wallet) return;
-      const utxos = await read(() => wallet.getUtxos());
-      const b = new Map<string, bigint>();
-      for (const u of utxos) for (const a of u.output.amount) b.set(a.unit, (b.get(a.unit) ?? 0n) + BigInt(a.quantity));
+      // The wallet's account may have changed inside the extension (Eternl's
+      // account switch): follow it.
+      const change = await wallet.getChangeAddress();
+      let addrs = addresses;
+      if (change !== address) {
+        const used = await wallet.getUsedAddresses().catch(() => [] as string[]);
+        addrs = new Set([change, ...used]);
+        setAddresses(addrs);
+        setAddress(change);
+      }
+      // Balances from the chain itself, for every address of the wallet: an
+      // extension's own view can lag minutes behind after a transaction.
+      // The wallet's answer is the fallback.
+      const b = await chainBalances([...addrs]).catch(async () => {
+        const utxos = await read(() => wallet.getUtxos());
+        const m = new Map<string, bigint>();
+        for (const u of utxos) for (const a of u.output.amount) m.set(a.unit, (m.get(a.unit) ?? 0n) + BigInt(a.quantity));
+        return m;
+      });
       setBalances(b);
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [wallet]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, address]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Keep up with the chain and with account switches: every 20 s while
+  // connected and the tab is visible, and whenever the tab comes back.
+  useEffect(() => {
+    if (!wallet) return;
+    const tick = () => document.visibilityState === "visible" && void refresh();
+    const id = setInterval(tick, 20_000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, [wallet, refresh]);
 
   const connect = useCallback(async (id: string) => {
     setError(undefined);
@@ -126,4 +158,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       {children}
     </Ctx.Provider>
   );
+}
+
+/** Every unit held across the wallet's addresses, read from the chain (an address never used reads as empty). */
+async function chainBalances(addrs: string[]): Promise<Map<string, bigint>> {
+  const b = new Map<string, bigint>();
+  for (const a of addrs) {
+    for (let page = 1; page < 20; page++) {
+      let list: { amount: { unit: string; quantity: string }[] }[];
+      try {
+        list = (await provider.get(`addresses/${a}/utxos?count=100&page=${page}`)) as typeof list;
+      } catch (e) {
+        // An address the chain has never seen answers 404: nothing there.
+        if (/404|not been found|not found/i.test(JSON.stringify(e) + String(e))) break;
+        throw e;
+      }
+      if (!Array.isArray(list)) break;
+      for (const u of list) for (const x of u.amount) b.set(x.unit, (b.get(x.unit) ?? 0n) + BigInt(x.quantity));
+      if (list.length < 100) break;
+    }
+  }
+  return b;
 }

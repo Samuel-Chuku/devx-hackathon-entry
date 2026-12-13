@@ -37,3 +37,4 @@
 .sw-stake__link { display: inline-flex; align-items: center; gap: var(--sw-1); color: var(--sw-ink); font-family: var(--sw-mono, inherit); text-decoration: none; }
 .sw-stake__link:hover { text-decoration: underline; }
 .sw-paywith { display: grid; gap: var(--sw-2); margin: var(--sw-3) 0 var(--sw-4); }
+.sw-stake__sworn { display: inline-flex; align-items: center; gap: var(--sw-2); }

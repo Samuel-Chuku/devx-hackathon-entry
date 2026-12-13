@@ -91,7 +91,15 @@ export function StakeCard({ positions }: { positions: PositionUtxo[] }) {
               label: "Delegated to",
               value: loading ? <LoadingNum /> : delegated ? (pool ?? shortAddr(account!.pool_id!)) : "No pool yet",
             },
-            { label: "ADA locked in your Sworn positions", value: amt(locked, "ADA") },
+            {
+              label: (
+                <span className="sw-stake__sworn">
+                  <img src="/brand/logo-mark.svg" alt="" width={16} height={16} />
+                  ADA locked in your Sworn positions
+                </span>
+              ),
+              value: amt(locked, "ADA"),
+            },
             {
               label: "All ADA counted under this stake key",
               value: loading ? <LoadingNum /> : amt(total ?? 0n, "ADA"),

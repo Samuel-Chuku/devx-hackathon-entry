@@ -42,9 +42,10 @@ export function useMine(market: Market): Mine | undefined {
     if (!contract || !address) return;
     let live = true;
     setError(undefined);
-    read(() => contract.optionsHeld())
-      .then((h) => live && setHeld(h))
-      .catch((e: Error) => live && setError(e.message));
+    // Options held, from the wallet's balances (read from the chain, refreshed every 20 s).
+    const h = new Map<string, bigint>();
+    for (const [unit, n] of balances) if (unit.startsWith(contract.policyId) && unit.length > 56 && n > 0n) h.set(unit.slice(56), n);
+    setHeld(h);
     recentTxs(address, tick > 0)
       .then((t) => live && setTxs(t))
       .catch((e: Error) => live && setError(e.message));
