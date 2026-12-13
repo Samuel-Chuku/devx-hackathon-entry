@@ -233,3 +233,54 @@ export function LandingCta({ Reveal }: { Reveal: (p: { children: ReactNode }) =>
     </div>
   );
 }
+
+const WAYS: { title: string; you: string; does: string; upLabel: string; up: string; downLabel: string; down: string }[] = [
+  {
+    title: "Earn: you hold ADA",
+    you: "Lock, say, 100 ADA and promise to sell it at $0.16 each until a date. Buyers pay you a premium today.",
+    does: "Your ADA keeps staking to your pool the whole time.",
+    upLabel: "If ADA rises above $0.16",
+    up: "A holder pays you $16 in tUSD for the 100 ADA. You keep the premium; gains above $0.16 go to the holder.",
+    downLabel: "If it stays below",
+    down: "Nobody exercises. You reclaim all 100 ADA after expiry and keep the premium.",
+  },
+  {
+    title: "Protect: you fear a drop",
+    you: "Buy a put: the right to sell, say, 10 ADA at $0.10 until a date, for a fee you see before signing.",
+    does: "Dollar holders write these puts and lock the dollars that pay you.",
+    upLabel: "If ADA falls below $0.10",
+    up: "Hand over the ADA and take $0.10 for each, from dollars already locked.",
+    downLabel: "If it does not",
+    down: "You lost the fee, nothing more.",
+  },
+  {
+    title: "Trade: you want a view, capped",
+    you: "Buy calls or puts from any writer on Market, in part or whole. They are tokens in your wallet.",
+    does: "The payout is already locked on-chain, so it cannot fail.",
+    upLabel: "If the price moves your way",
+    up: "Exercise before expiry: swap at the strike, a better price than the market then gives.",
+    downLabel: "If it does not",
+    down: "Let it expire. The premium was the most you could lose.",
+  },
+];
+
+/** "Three ways to use Sworn", explained: what you do, and what happens either way. */
+export function ThreeWays() {
+  return (
+    <div className="sw-ways">
+      {WAYS.map((w) => (
+        <div className="sw-ways__col" key={w.title}>
+          <h3>{w.title}</h3>
+          <p>{w.you}</p>
+          <p className="sw-ways__does">{w.does}</p>
+          <dl>
+            <dt>{w.upLabel}</dt>
+            <dd>{w.up}</dd>
+            <dt>{w.downLabel}</dt>
+            <dd>{w.down}</dd>
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}

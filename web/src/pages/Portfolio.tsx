@@ -17,6 +17,7 @@ import { LoadingRows, RowWithDetail, SeriesCell, TableCard } from "../ui/Table";
 import { TxResults, useTx } from "../ui/Tx";
 import { useWallet } from "../wallet";
 import { MyStats } from "./MyStats";
+import { StakeCard } from "./StakeCard";
 
 // Portfolio: what this wallet has sworn (positions it wrote), the options it
 // holds, and its listings, read from unspent UTxOs; plus what already happened
@@ -100,6 +101,7 @@ export function Portfolio() {
     <div className="sw-col">
       {head}
       <MyStats mine={mine} wallet />
+      <StakeCard positions={positions} />
       {mine.error && (
         <Notice>
           {mine.error}{" "}
@@ -153,7 +155,7 @@ export function Portfolio() {
 function PromisesTable({ positions, mine, loading }: { positions: PositionUtxo[]; mine: Mine; loading: boolean }) {
   const times = useTxTimes(positions.map((p) => p.utxo.input.txHash));
   return (
-    <TableCard title="Your promises" loading={loading} right={<Pill>{positions.length} positions</Pill>}>
+    <TableCard title="Your promises" loading={loading} right={<Pill>{positions.length} position{positions.length === 1 ? "" : "s"}</Pill>}>
       <TxResults prefixes={["portfolio:pos:"]} />
       <table className="sw-table">
         <thead>
