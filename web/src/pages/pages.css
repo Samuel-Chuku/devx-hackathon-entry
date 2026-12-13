@@ -45,10 +45,33 @@
 .sw-rowtoggle__chev { color: var(--sw-ink-3); transition: transform var(--sw-mid) var(--sw-ease); }
 .sw-rowtoggle:hover .sw-rowtoggle__chev { color: var(--sw-ink); }
 .sw-rowtoggle[aria-expanded="true"] .sw-rowtoggle__chev { transform: rotate(180deg); }
-.sw-odetail { display: grid; gap: var(--sw-3); }
-.sw-odetail__grid { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sw-2) var(--sw-8); }
-.sw-odetail__row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--sw-3); padding: var(--sw-2) 0; border-bottom: var(--sw-hair); }
-.sw-odetail__row dt { color: var(--sw-ink-2); font: var(--sw-w-reg) var(--sw-t-small)/1.5 var(--sw-font); }
-.sw-odetail__row dd { margin: 0; color: var(--sw-ink); font: var(--sw-w-med) var(--sw-t-body)/1.5 var(--sw-font); }
-.sw-odetail__links { display: flex; flex-wrap: wrap; gap: var(--sw-1); margin-left: calc(-1 * var(--sw-3)); }
-@container (max-width: 760px) { .sw-odetail__grid { grid-template-columns: minmax(0, 1fr); } .sw-odetail__row { grid-template-columns: 130px minmax(0, 1fr); } }
+/* Option details: tiles, one exercise as coins moving, a verdict, links. */
+.sw-od { display: grid; gap: var(--sw-3); padding: var(--sw-2) 0 var(--sw-1); }
+.sw-od__past { display: flex; align-items: center; gap: var(--sw-3); padding: var(--sw-3) var(--sw-4); border-radius: var(--sw-r-md); background: var(--sw-surface-2); font: var(--sw-w-med) var(--sw-t-body)/1.4 var(--sw-font); color: var(--sw-ink); }
+.sw-od__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sw-3); }
+.sw-od__tile { display: grid; gap: 2px; align-content: start; padding: var(--sw-3) var(--sw-4); border-radius: var(--sw-r-md); background: var(--sw-surface-2); min-width: 0; }
+.sw-od--call .sw-od__tile--tint { background: var(--sw-call); }
+.sw-od--put .sw-od__tile--tint { background: var(--sw-put); }
+.sw-od__label { font: var(--sw-w-med) var(--sw-t-small)/1.3 var(--sw-font); color: var(--sw-ink-2); }
+.sw-od__value { font: var(--sw-w-heavy, 800) 20px/1.2 var(--sw-font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-od__value--token { display: inline-flex; align-items: center; gap: var(--sw-2); }
+.sw-od__value--token .sw-token { vertical-align: 0; }
+.sw-od__sub { font: var(--sw-w-reg) var(--sw-t-small)/1.3 var(--sw-font); color: var(--sw-ink-2); }
+.sw-od__tile .sw-expiry-mini { margin: var(--sw-1) 0 0; width: 100%; text-align: left; }
+.sw-od__tile .sw-expiry-mini .sw-expiry__track { width: 100%; }
+.sw-od__flow { display: flex; align-items: center; gap: var(--sw-3); flex-wrap: wrap; padding: var(--sw-3) var(--sw-4); border-radius: var(--sw-r-md); border: var(--sw-hair); }
+.sw-od__flowlabel { font: var(--sw-w-bold) var(--sw-t-micro)/1 var(--sw-font); text-transform: uppercase; letter-spacing: .05em; color: var(--sw-ink-2); margin-right: var(--sw-2); }
+.sw-od__coin { display: inline-flex; align-items: center; gap: var(--sw-2); }
+.sw-od__coin .sw-token { vertical-align: 0; }
+.sw-od__coin > span { display: grid; line-height: 1.2; }
+.sw-od__coin b { font: var(--sw-w-bold) var(--sw-t-body)/1.2 var(--sw-font); font-variant-numeric: tabular-nums; }
+.sw-od__coin small { font: var(--sw-w-reg) 11px/1.2 var(--sw-font); color: var(--sw-ink-2); }
+.sw-od__arrow { color: var(--sw-ink-3); }
+.sw-od__verdict { margin-left: auto; padding: 6px var(--sw-3); border-radius: var(--sw-r-pill); background: var(--sw-surface-2); font: var(--sw-w-bold) var(--sw-t-small)/1 var(--sw-font); color: var(--sw-ink-2); white-space: nowrap; }
+.sw-od__verdict--up { color: var(--sw-up); background: color-mix(in srgb, var(--sw-up) 12%, transparent); }
+.sw-od__verdict--down { color: var(--sw-down); background: color-mix(in srgb, var(--sw-down) 10%, transparent); }
+.sw-od__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sw-3); flex-wrap: wrap; }
+.sw-od__backed { display: inline-flex; align-items: center; gap: var(--sw-2); font: var(--sw-w-reg) var(--sw-t-small)/1.4 var(--sw-font); color: var(--sw-ink-2); }
+.sw-od__backed b { color: var(--sw-ink); }
+.sw-od__links { display: inline-flex; gap: var(--sw-1); margin-left: auto; }
+@container (max-width: 860px) { .sw-od__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sw-od__verdict { margin-left: 0; } }

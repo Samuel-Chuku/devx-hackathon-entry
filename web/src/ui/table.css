@@ -100,6 +100,6 @@
 .sw-tcard__sublabel { font: var(--sw-w-med) var(--sw-t-small)/1 var(--sw-font); color: var(--sw-ink-2); }
 @container (max-width: 560px) { .sw-tcard__subbar { padding: 0 var(--sw-4) var(--sw-3); } }
 /* A row's details (OptionDetails) take the full width; its transaction regions stay on the right. */
-.sw-detail__inner > .sw-odetail { width: 100%; max-width: none; justify-self: stretch; }
-.sw-detail__inner:has(> .sw-odetail) { max-width: none; margin-left: 0; }
-.sw-detail__inner:has(> .sw-odetail) > :not(.sw-odetail) { width: 100%; max-width: 560px; justify-self: end; }
+.sw-detail__inner > .sw-od { width: 100%; max-width: none; justify-self: stretch; }
+.sw-detail__inner:has(> .sw-od) { max-width: none; margin-left: 0; }
+.sw-detail__inner:has(> .sw-od) > :not(.sw-od) { width: 100%; max-width: 560px; justify-self: end; }

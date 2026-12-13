@@ -277,7 +277,7 @@ function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint;
               from={from}
               expiry={series.expiry}
               state={state}
-              text={outstanding === 0n && !expired ? `None outstanding · ends ${dayText(series.expiry)}` : undefined}
+              text={outstanding === 0n && !expired ? "None outstanding" : undefined}
             />
           </td>
           <td className="sw-act">{reclaimable ? reclaim.button : close.button}</td>
