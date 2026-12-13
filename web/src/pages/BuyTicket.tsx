@@ -12,7 +12,7 @@ import { useAdaPrice } from "../price";
 import { useShell } from "../shell/Shell";
 import { Button, Stepper } from "../ui/controls";
 import { liveState, useMinute } from "../ui/display";
-import { Clock, Wallet } from "../ui/icons";
+import { Clock, Plug } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
@@ -166,7 +166,7 @@ export function BuyTicket({
       action={
         !address || !contract ? (
           <Button variant="ink" size="xl" block onClick={openWallet}>
-            <Wallet />
+            <Plug />
             Connect wallet
           </Button>
         ) : (

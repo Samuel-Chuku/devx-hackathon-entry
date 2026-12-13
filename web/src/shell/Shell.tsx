@@ -21,9 +21,9 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   Sun,
   Umbrella,
-  Wallet,
   X,
 } from "../ui/icons";
 import { TxAction } from "../ui/Tx";
@@ -224,7 +224,7 @@ function WalletPill({
     return (
       <div className="sw-anchor" ref={ref} data-tour="wallet">
         <Button variant="ink" onClick={() => setPicker(!picker)} aria-expanded={picker}>
-          <Wallet />
+          <Plug />
           Connect wallet
         </Button>
         {picker && (
@@ -377,7 +377,7 @@ function Faucet({ open, onClose }: { open: boolean; onClose: () => void }) {
         </>
       ) : (
         <Button variant="ink" size="lg" block onClick={openWallet}>
-          <Wallet />
+          <Plug />
           Connect wallet
         </Button>
       )}

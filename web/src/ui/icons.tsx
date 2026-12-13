@@ -24,6 +24,7 @@ import {
   Moon as L_Moon,
   PanelLeftClose as L_PanelLeftClose,
   PanelLeftOpen as L_PanelLeftOpen,
+  Plug as L_Plug,
   Search as L_Search,
   Sun as L_Sun,
   Umbrella as L_Umbrella,
@@ -68,6 +69,7 @@ export const Moon = wrap(L_Moon);
 /** Rail toggle */
 export const PanelLeftClose = wrap(L_PanelLeftClose);
 export const PanelLeftOpen = wrap(L_PanelLeftOpen);
+export const Plug = wrap(L_Plug);
 export const Search = wrap(L_Search);
 export const Sun = wrap(L_Sun);
 /** Protect */

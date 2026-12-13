@@ -11,7 +11,7 @@ import { writerPayoff } from "../payoff";
 import { MIN_UNIT, nextCount, splits as splitsInto, strikeTooPrecise } from "../terms";
 import { useShell } from "../shell/Shell";
 import { AmountInput, Button, Chips } from "../ui/controls";
-import { BadgeDollarSign, Check, Wallet } from "../ui/icons";
+import { BadgeDollarSign, Check, Plug } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
 import { TxAction } from "../ui/Tx";
@@ -394,7 +394,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
       action={
         !address || !contract ? (
           <Button variant="ink" size="xl" block onClick={openWallet}>
-            <Wallet />
+            <Plug />
             Connect wallet
           </Button>
         ) : noTusd ? (

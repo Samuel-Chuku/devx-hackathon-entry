@@ -11,7 +11,7 @@ import { type Mine, useMine } from "../mine";
 import { PageHead, useShell } from "../shell/Shell";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Amount, Empty, ExpiryMini, liveState, Notice, useMinute } from "../ui/display";
-import { ArrowUpRight, Wallet } from "../ui/icons";
+import { ArrowUpRight, Plug } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
 import { LoadingRows, RowWithDetail, SeriesCell, TableCard } from "../ui/Table";
 import { TxResults, useTx } from "../ui/Tx";
@@ -70,7 +70,7 @@ export function Portfolio() {
           body="Your positions, the options you hold and your listings are read straight from the chain."
           action={
             <Button variant="ink" size="lg" onClick={openWallet}>
-              <Wallet />
+              <Plug />
               Connect wallet
             </Button>
           }

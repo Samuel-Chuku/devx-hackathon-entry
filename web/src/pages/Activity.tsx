@@ -18,7 +18,7 @@ import { useMarket } from "../market";
 import { PageHead, useShell } from "../shell/Shell";
 import { Button, FilterPills, Pill, type PillTone } from "../ui/controls";
 import { Empty, Notice } from "../ui/display";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Filter, Wallet } from "../ui/icons";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Filter, Plug } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
 import { LoadingRows, TableCard } from "../ui/Table";
 import { useWallet } from "../wallet";
@@ -189,7 +189,7 @@ export function Activity() {
           body="Your transactions are read from the chain: writes, purchases, sales, exercises, closes, reclaims and test dollars."
           action={
             <Button variant="ink" size="lg" onClick={openWallet}>
-              <Wallet />
+              <Plug />
               Connect wallet
             </Button>
           }
