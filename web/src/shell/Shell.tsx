@@ -28,8 +28,8 @@ import {
 } from "../ui/icons";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
-import { ADA_FAUCET, Guide, useGuide } from "./Guide";
 import { useRail, useTheme } from "./theme";
+import { ADA_FAUCET, Tour, useTour } from "./Tour";
 
 // The app shell (components.md §1): the always-dark rail (logo, four pages,
 // "Get test dollars", network), the top bar (page title, theme switch,
@@ -54,7 +54,7 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
   const [faucet, setFaucet] = useState(false);
   const [picker, setPicker] = useState(false);
   const [collapsed, setCollapsed] = useRail();
-  const [guide, setGuide] = useGuide();
+  const [tour, setTour] = useTour();
   const title = PAGES.find((p) => p.id === page)!.title;
   return (
     <ShellCtx.Provider value={{ openFaucet: () => setFaucet(true), openWallet: () => setPicker(true) }}>
@@ -65,8 +65,7 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
           onToggle={() => setCollapsed(!collapsed)}
           faucetOpen={faucet}
           onFaucet={() => setFaucet((f) => !f)}
-          guideOpen={guide}
-          onGuide={() => setGuide(!guide)}
+          onTour={() => setTour(0)}
         />
         <div className="sw-main">
           <header className="sw-topbar">
@@ -74,19 +73,17 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
             <div className="sw-topbar__right">
               <ThemeSwitch />
               <Pill>Preprod</Pill>
-              <WalletPill picker={picker} setPicker={setPicker} onFaucet={() => setFaucet(true)} onGuide={() => setGuide(true)} />
+              <WalletPill picker={picker} setPicker={setPicker} onFaucet={() => setFaucet(true)} onTour={() => setTour(0)} />
             </div>
           </header>
           <main className="sw-page">
             <Notices />
-            {guide && (
-              <Guide onHide={() => setGuide(false)} openWallet={() => setPicker(true)} openFaucet={() => setFaucet(true)} />
-            )}
             {children}
           </main>
         </div>
         <BottomBar page={page} />
         <Faucet open={faucet} onClose={() => setFaucet(false)} />
+        {tour !== null && <Tour step={tour} setStep={setTour} page={page} />}
       </div>
     </ShellCtx.Provider>
   );
@@ -98,16 +95,14 @@ function Rail({
   onToggle,
   faucetOpen,
   onFaucet,
-  guideOpen,
-  onGuide,
+  onTour,
 }: {
   page: PageId;
   collapsed: boolean;
   onToggle: () => void;
   faucetOpen: boolean;
   onFaucet: () => void;
-  guideOpen: boolean;
-  onGuide: () => void;
+  onTour: () => void;
 }) {
   // Collapsed, each label becomes a dark tag shown on hover or focus.
   return (
@@ -130,22 +125,22 @@ function Rail({
       </div>
       <div className="sw-rail__nav">
         {PAGES.map(({ id, title, Icon }) => (
-          <a key={id} className="sw-rail__item" href={`#${id}`} aria-current={id === page ? "page" : undefined}>
+          <a key={id} data-tour={id} className="sw-rail__item" href={`#${id}`} aria-current={id === page ? "page" : undefined}>
             <Icon />
             <span className="sw-rail__label">{title}</span>
           </a>
         ))}
       </div>
       <div className="sw-rail__foot">
-        <button type="button" className="sw-rail__item" aria-pressed={guideOpen} onClick={onGuide}>
+        <button type="button" data-tour="tour" className="sw-rail__item" onClick={onTour}>
           <Info />
-          <span className="sw-rail__label">{guideOpen ? "Hide guide" : "Start here"}</span>
+          <span className="sw-rail__label">Take the tour</span>
         </button>
-        <button type="button" className="sw-rail__item" aria-expanded={faucetOpen} onClick={onFaucet}>
+        <button type="button" data-tour="faucet-usd" className="sw-rail__item" aria-expanded={faucetOpen} onClick={onFaucet}>
           <BadgeDollarSign />
           <span className="sw-rail__label">Get test dollars</span>
         </button>
-        <a className="sw-rail__item" href={ADA_FAUCET} target="_blank" rel="noreferrer">
+        <a data-tour="faucet-ada" className="sw-rail__item" href={ADA_FAUCET} target="_blank" rel="noreferrer">
           <Droplets />
           <span className="sw-rail__label">
             Get test ADA <ArrowUpRight size={14} />
@@ -165,7 +160,7 @@ function BottomBar({ page }: { page: PageId }) {
   return (
     <nav className="sw-bottombar" aria-label="Sworn">
       {PAGES.map(({ id, title, Icon }) => (
-        <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}>
+        <a key={id} data-tour={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}>
           <Icon />
           {title}
         </a>
@@ -210,12 +205,12 @@ function WalletPill({
   picker,
   setPicker,
   onFaucet,
-  onGuide,
+  onTour,
 }: {
   picker: boolean;
   setPicker: (v: boolean) => void;
   onFaucet: () => void;
-  onGuide: () => void;
+  onTour: () => void;
 }) {
   const { installed, wallet, walletName, address, balances, connect, disconnect, error } = useWallet();
   const ref = useDismiss(picker, () => setPicker(false));
@@ -227,7 +222,7 @@ function WalletPill({
 
   if (!wallet || !address) {
     return (
-      <div className="sw-anchor" ref={ref}>
+      <div className="sw-anchor" ref={ref} data-tour="wallet">
         <Button variant="ink" onClick={() => setPicker(!picker)} aria-expanded={picker}>
           <Wallet />
           Connect wallet
@@ -260,7 +255,7 @@ function WalletPill({
   }
 
   return (
-    <div className="sw-anchor" ref={ref}>
+    <div className="sw-anchor" ref={ref} data-tour="wallet">
       <button type="button" className="sw-wpill" aria-expanded={picker} aria-label="Wallet menu" onClick={() => setPicker(!picker)}>
         <span className="sw-wpill__bal">{amt(balances.get("lovelace") ?? 0n, "ADA")}</span>
         <span className="sw-wpill__div" />
@@ -316,11 +311,11 @@ function WalletPill({
             className="sw-pop__row sw-pop__mobile"
             onClick={() => {
               setPicker(false);
-              onGuide();
+              onTour();
             }}
           >
             <Info />
-            Start here
+            Take the tour
           </button>
           <button
             type="button"

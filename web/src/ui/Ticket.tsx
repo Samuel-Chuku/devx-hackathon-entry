@@ -39,7 +39,7 @@ export function Ticket(props: {
   source?: ReactNode;
 }) {
   return (
-    <section className="sw-ticket" aria-label={props.label ?? "Payoff ticket"}>
+    <section className="sw-ticket" data-tour="ticket" aria-label={props.label ?? "Payoff ticket"}>
       <div className="sw-ticket__body">
         <div className="sw-ticket__head">
           <Pill tone={props.kind}>{props.kind === "call" ? "Call" : "Put"}</Pill>
