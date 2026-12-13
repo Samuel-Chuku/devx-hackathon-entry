@@ -400,6 +400,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
           </Button>
         ) : (
           <TxAction
+            slot={`write:${kind}`}
             label="Lock & list"
             caption="Signed in your wallet. Fully backed on-chain, no oracle."
             disabledReason={reason}

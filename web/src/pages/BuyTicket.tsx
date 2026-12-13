@@ -169,6 +169,7 @@ export function BuyTicket({
           </Button>
         ) : (
           <TxAction
+            slot="buy"
             label={`Buy ${units} option${units === 1n ? "" : "s"}`}
             caption="Signed in your wallet. Fully backed on-chain, no oracle."
             disabledReason={reason}

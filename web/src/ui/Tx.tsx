@@ -11,6 +11,7 @@ import { Button } from "./controls";
 import { type FactRow, Facts } from "./display";
 import { AlertTriangle, ArrowUpRight, Check, Clock } from "./icons";
 import { Illustration } from "./Illustration";
+import { clearResult, putResult, useOrphanResults, useSlotResult } from "./txResults";
 
 export type { FactRow };
 
@@ -35,7 +36,7 @@ type Phase =
   | { kind: "signing"; since: number }
   | { kind: "submitting"; since: number }
   | { kind: "waiting"; txHash: string; since: number }
-  | { kind: "done"; txHash: string; text: ReactNode }
+  | { kind: "done"; txHash: string; text: ReactNode; at: number }
   | { kind: "failed"; message: string; txHash?: string };
 
 export type TxProps = {
@@ -56,17 +57,26 @@ export type TxProps = {
   onDone?: () => void;
   /** Called when a review opens or closes, so a ticket can lock its inputs. */
   onReviewing?: (reviewing: boolean) => void;
+  /**
+   * Keeps the Done result outside this component, under this name, so it
+   * survives the reload that follows a confirmation (which often replaces
+   * the row or ticket that started it). See txResults.ts.
+   */
+  slot?: string;
 };
 
 export function useTx(props: TxProps) {
   const { addresses, refresh, pending, epoch, begin, settle } = useWallet();
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [own, setPhase] = useState<Phase>({ kind: "idle" });
+  const kept = useSlotResult(props.slot);
+  const phase: Phase = own.kind === "idle" && kept ? { kind: "done", ...kept } : own;
   const set = (p: Phase) => {
     setPhase(p);
     props.onReviewing?.(p.kind === "review" || p.kind === "building");
   };
 
   const review = async () => {
+    if (props.slot) clearResult(props.slot);
     set({ kind: "building" });
     try {
       const b = await props.build();
@@ -90,7 +100,11 @@ export function useTx(props: TxProps) {
       await waitConfirmed(b.txHash);
       await refresh();
       settle();
-      set({ kind: "done", txHash: b.txHash, text: props.doneText(b) });
+      const result = { txHash: b.txHash, text: props.doneText(b), art: props.doneArt, at: Date.now() };
+      if (props.slot) {
+        putResult(props.slot, result);
+        set({ kind: "idle" });
+      } else set({ kind: "done", ...result });
       props.onDone?.();
     } catch (e) {
       // A submitted transaction may still land: the lock is held until the
@@ -178,8 +192,12 @@ export function useTx(props: TxProps) {
         kind="done"
         txHash={phase.txHash}
         art={props.doneArt ?? "sealed"}
-        onClose={() => set({ kind: "idle" })}
+        onClose={() => {
+          if (props.slot) clearResult(props.slot);
+          set({ kind: "idle" });
+        }}
         meterMs={DONE_MS}
+        shownAt={phase.at}
       >
         {phase.text}
       </Region>
@@ -212,6 +230,32 @@ export function TxAction(props: TxProps & { caption?: ReactNode }) {
   );
 }
 
+/**
+ * Results whose row or ticket is gone after the reload (a fully exercised
+ * option, a cancelled listing): shown here, at the top of the same table.
+ */
+export function TxResults({ prefixes }: { prefixes: string[] }) {
+  const orphans = useOrphanResults(prefixes);
+  if (!orphans.length) return null;
+  return (
+    <div className="sw-tx sw-tx--orphans">
+      {orphans.map(([slot, r]) => (
+        <Region
+          key={slot}
+          kind="done"
+          txHash={r.txHash}
+          art="none"
+          onClose={() => clearResult(slot)}
+          meterMs={DONE_MS}
+          shownAt={r.at}
+        >
+          {r.text}
+        </Region>
+      ))}
+    </div>
+  );
+}
+
 /** How long a success message stays before it clears itself (hover pauses it). */
 export const DONE_MS = 12_000;
 
@@ -234,6 +278,7 @@ function Region({
   onClose,
   busySince,
   meterMs,
+  shownAt,
   children,
 }: {
   kind: "pending" | "done" | "failed";
@@ -244,14 +289,20 @@ function Region({
   busySince?: number;
   /** Done: clear after this long; a bar along the bottom runs down meanwhile. */
   meterMs?: number;
+  /** Done: when the result first appeared, so a re-mounted box carries on its meter rather than restarting it. */
+  shownAt?: number;
   children: ReactNode;
 }) {
+  // The meter counts from when this message first appeared, never from
+  // when its box was mounted.
+  const [gone] = useState(() => (shownAt ? Math.min(Math.max(0, Date.now() - shownAt), meterMs ?? 0) : 0));
   // With motion reduced the meter bar does not move, so a plain timer clears it.
   useEffect(() => {
     if (!meterMs || !onClose || !reducedMotion()) return;
-    const t = setTimeout(onClose, meterMs);
+    const t = setTimeout(onClose, meterMs - gone);
     return () => clearTimeout(t);
-  }, [meterMs, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meterMs]);
   return (
     <div className={`sw-txr sw-txr--${kind}${meterMs ? " sw-txr--metered" : ""}`} role="status" aria-live="polite">
       <div className="sw-txr__row">
@@ -293,7 +344,7 @@ function Region({
         <div className="sw-txr__meter" aria-hidden="true">
           <div
             className="sw-txr__meterfill"
-            style={{ animationDuration: `${meterMs}ms` }}
+            style={{ animationDuration: `${meterMs}ms`, animationDelay: `-${gone}ms` }}
             onAnimationEnd={() => onClose?.()}
           />
         </div>

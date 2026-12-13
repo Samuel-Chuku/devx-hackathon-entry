@@ -11,6 +11,7 @@ import {
   ChartPie as L_ChartPie,
   Check as L_Check,
   ChevronDown as L_ChevronDown,
+  ChevronLeft as L_ChevronLeft,
   ChevronRight as L_ChevronRight,
   Clock as L_Clock,
   Copy as L_Copy,
@@ -50,6 +51,7 @@ export const ChartCandlestick = wrap(L_ChartCandlestick);
 export const ChartPie = wrap(L_ChartPie);
 export const Check = wrap(L_Check);
 export const ChevronDown = wrap(L_ChevronDown);
+export const ChevronLeft = wrap(L_ChevronLeft);
 export const ChevronRight = wrap(L_ChevronRight);
 export const Clock = wrap(L_Clock);
 export const Copy = wrap(L_Copy);

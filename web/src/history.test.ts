@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { listingData, paymentKeyHashOf, positionData, scriptAddressOf, type Series } from "sworn-off-chain";
 
 import { QUOTE } from "./chain";
-import { activityFrom, type BfUtxos, eventsFrom, type HistTx, premiumFrom } from "./history";
+import { type Activity, activityFrom, type BfUtxos, eventsFrom, type HistTx, matchesActivity, premiumFrom } from "./history";
 
 // Portfolio's history (premium earned; exercised, closed, reclaimed) is read
 // from Blockfrost-shaped transactions. These are built with the real datum
@@ -191,7 +191,7 @@ describe("activityFrom: every transaction in plain words", () => {
         output(ME, [{ unit: "lovelace", quantity: "38000000" }, { unit: OPT, quantity: "2" }]),
       ],
     });
-    expect(act(t)).toMatchObject({ kind: "bought", units: 2n, ada: -12_000_000n, options: 2n });
+    expect(act(t)).toMatchObject({ kind: "bought", units: 2n, ada: -12_000_000n, options: 2n, seriesId: "aa".repeat(28) });
   });
 
   it("selling: a buyer paid my listing, I signed nothing", () => {
@@ -199,7 +199,7 @@ describe("activityFrom: every transaction in plain words", () => {
       inputs: [input(LISTING_ADDR, opts(3), listing(MY_PKH, ME)), input(OTHER, ada(50_000_000))],
       outputs: [output(LISTING_ADDR, opts(1)), output(ME, ada(9_000_000), tag), output(OTHER, ada(38_000_000))],
     });
-    expect(act(t)).toMatchObject({ kind: "sold", units: 2n, ada: 9_000_000n });
+    expect(act(t)).toMatchObject({ kind: "sold", units: 2n, ada: 9_000_000n, seriesId: "aa".repeat(28) });
   });
 
   it("cancelling my listing: the options come back", () => {
@@ -242,5 +242,38 @@ describe("activityFrom: every transaction in plain words", () => {
   it("anything else is 'other', with the wallet's change still shown", () => {
     const t = tx({ inputs: [input(ME, ada(10_000_000))], outputs: [output(OTHER, ada(4_000_000)), output(ME, ada(5_800_000))] });
     expect(act(t)).toMatchObject({ kind: "other", ada: -4_200_000n });
+  });
+});
+
+describe("matchesActivity (the Activity filter)", () => {
+  const call = { kind: "call" } as Series;
+  const put = { kind: "put" } as Series;
+  const e = (kind: Activity["kind"], series?: Series): Activity => ({ hash: kind, time: 0, kind, series, ada: 0n, tusd: 0n, options: 0n });
+
+  it("keeps everything with no filter", () => {
+    for (const a of [e("wrote", call), e("faucet"), e("other"), e("fee", put)])
+      expect(matchesActivity(a, { option: "all", what: "all" })).toBe(true);
+  });
+
+  it("calls or puts only: by the series, and drops entries without one", () => {
+    expect(matchesActivity(e("bought", call), { option: "call", what: "all" })).toBe(true);
+    expect(matchesActivity(e("bought", put), { option: "call", what: "all" })).toBe(false);
+    expect(matchesActivity(e("faucet"), { option: "put", what: "all" })).toBe(false);
+  });
+
+  it("groups kinds: written takes listed, closed takes reclaimed and cancelled, exercised takes both sides", () => {
+    expect(matchesActivity(e("listed", call), { option: "all", what: "written" })).toBe(true);
+    expect(matchesActivity(e("reclaimed", put), { option: "all", what: "closed" })).toBe(true);
+    expect(matchesActivity(e("cancelled", call), { option: "all", what: "closed" })).toBe(true);
+    expect(matchesActivity(e("exercised-yours", call), { option: "all", what: "exercised" })).toBe(true);
+    expect(matchesActivity(e("sold", call), { option: "all", what: "bought" })).toBe(false);
+    expect(matchesActivity(e("fee", call), { option: "all", what: "sold" })).toBe(false);
+  });
+
+  it("combines both: puts that were exercised", () => {
+    const f = { option: "put", what: "exercised" } as const;
+    expect(matchesActivity(e("exercised", put), f)).toBe(true);
+    expect(matchesActivity(e("exercised", call), f)).toBe(false);
+    expect(matchesActivity(e("bought", put), f)).toBe(false);
   });
 });

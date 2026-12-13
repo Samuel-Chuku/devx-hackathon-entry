@@ -14,7 +14,7 @@ import { Amount, Empty, ExpiryMini, liveState, Notice, useMinute } from "../ui/d
 import { ArrowUpRight, Wallet } from "../ui/icons";
 import { Illustration } from "../ui/Illustration";
 import { LoadingRows, RowWithDetail, SeriesCell, TableCard } from "../ui/Table";
-import { useTx } from "../ui/Tx";
+import { TxResults, useTx } from "../ui/Tx";
 import { useWallet } from "../wallet";
 import { MyStats } from "./MyStats";
 
@@ -154,6 +154,7 @@ function PromisesTable({ positions, mine, loading }: { positions: PositionUtxo[]
   const times = useTxTimes(positions.map((p) => p.utxo.input.txHash));
   return (
     <TableCard title="Your promises" loading={loading} right={<Pill>{positions.length} positions</Pill>}>
+      <TxResults prefixes={["portfolio:pos:"]} />
       <table className="sw-table">
         <thead>
           <tr>
@@ -217,6 +218,7 @@ function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint;
     doneText: () => `Reclaimed. ${amt(locked, name)} is back in your wallet.`,
     doneArt: "none",
     onDone,
+    slot: `portfolio:pos:reclaim:${seriesId(series)}`,
   });
   const close = useTx({
     label: "Close early",
@@ -234,6 +236,7 @@ function PositionRow({ p, held, from, onDone }: { p: PositionUtxo; held: bigint;
       `Closed early. ${units} option${units === 1n ? "" : "s"} burned and ${amt(units * c.perToken, name)} released to your wallet.`,
     doneArt: "none",
     onDone,
+    slot: `portfolio:pos:close:${seriesId(series)}`,
   });
 
   return (
@@ -285,6 +288,8 @@ function OptionsTable({
   const times = useTxTimes(held.map(([s]) => firstTx(s) ?? "").filter(Boolean));
   return (
     <TableCard title="Your options" loading={loading}>
+      {/* A cancelled listing's options come back here, so its result does too. */}
+      <TxResults prefixes={["portfolio:held:", "portfolio:listing:"]} />
       <table className="sw-table">
         <thead>
           <tr>
@@ -361,6 +366,7 @@ function HeldRow({ s, held, maxOut, from, onDone }: { s: Series; held: bigint; m
     doneText: () => `Exercised ${units}. You paid ${amt(pay, assetName(d.unit))} and received ${amt(get, assetName(c.unit))}.`,
     doneArt: "exercise",
     onDone,
+    slot: `portfolio:held:exercise:${seriesId(s)}`,
   });
 
   return (
@@ -433,6 +439,7 @@ function ListingRow({ l, onDone }: { l: MarketListing; onDone: () => void }) {
     doneText: () => `Listing cancelled. ${l.units} option${l.units === 1n ? " is" : "s are"} back in your wallet.`,
     doneArt: "none",
     onDone,
+    slot: `portfolio:listing:cancel:${key(l)}`,
   });
   return (
     <RowWithDetail

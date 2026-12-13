@@ -23,3 +23,10 @@
 /* Activity rows: pill, then what happened over the series it concerned */
 .sw-activity { display: flex; align-items: center; gap: var(--sw-3); }
 .sw-activity__text { font-weight: var(--sw-w-bold); }
+
+/* Activity: the filter panel under the card bar, and the pager at its foot. */
+.sw-afilter { display: grid; gap: var(--sw-3); justify-items: start; padding: var(--sw-4) var(--sw-6); border-top: var(--sw-hair); border-bottom: var(--sw-hair); background: var(--sw-surface-2); }
+.sw-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--sw-3); flex-wrap: wrap; padding: var(--sw-4) var(--sw-6); border-top: var(--sw-hair); }
+.sw-pager__where { color: var(--sw-ink-2); font-size: var(--sw-t-small); font-variant-numeric: tabular-nums; }
+.sw-pager__btns { display: flex; gap: var(--sw-2); }
+@media (max-width: 560px) { .sw-afilter, .sw-pager { padding-left: var(--sw-4); padding-right: var(--sw-4); } }

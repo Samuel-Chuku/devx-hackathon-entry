@@ -34,3 +34,4 @@
 .sw-txr__meterfill { height: 100%; width: 100%; background: var(--sw-ink-3); transform-origin: left; animation: sw-meter linear forwards; }
 .sw-txr--metered:hover .sw-txr__meterfill, .sw-txr--metered:focus-within .sw-txr__meterfill { animation-play-state: paused; }
 @keyframes sw-meter { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.sw-tcard .sw-tx--orphans { padding: 0 var(--sw-6) var(--sw-4); }

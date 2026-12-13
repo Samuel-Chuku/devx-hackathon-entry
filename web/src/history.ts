@@ -26,10 +26,24 @@ const listCache = new Map<string, { at: number; txs: HistTx[] }>();
 export async function recentTxs(address: string, fresh = false): Promise<HistTx[]> {
   const hit = listCache.get(address);
   if (!fresh && hit && Date.now() - hit.at < 60_000) return hit.txs;
+  const txs = await txList(address, `count=${HISTORY}`);
+  listCache.set(address, { at: Date.now(), txs });
+  return txs;
+}
+
+/** Transactions per page on the Activity page. */
+export const ACTIVITY_PAGE = 12;
+
+/** One page (1-based) of the address's transactions, newest first, never cached. */
+export function txPage(address: string, page: number, count = ACTIVITY_PAGE): Promise<HistTx[]> {
+  return txList(address, `count=${count}&page=${page}`);
+}
+
+async function txList(address: string, query: string): Promise<HistTx[]> {
   const list = (await read(() =>
-    provider.get(`addresses/${address}/transactions?order=desc&count=${HISTORY}`),
+    provider.get(`addresses/${address}/transactions?order=desc&${query}`),
   )) as { tx_hash: string; block_time: number }[];
-  const txs = await Promise.all(
+  return Promise.all(
     list.map(async (t) => {
       let u = utxoCache.get(t.tx_hash);
       if (!u) {
@@ -40,8 +54,6 @@ export async function recentTxs(address: string, fresh = false): Promise<HistTx[
       return { hash: t.tx_hash, time: t.block_time * 1000, utxos: u };
     }),
   );
-  listCache.set(address, { at: Date.now(), txs });
-  return txs;
 }
 
 /** Spent inputs only: not collateral, not reference inputs. */
@@ -208,6 +220,8 @@ export type Activity = {
   /** Options involved (written, bought, sold, exercised, …), when known. */
   units?: bigint;
   series?: Series;
+  /** For listing transactions: the option's series id (its token name), to look the terms up by. */
+  seriesId?: string;
   /** The wallet's net change in this transaction: lovelace, tUSD, option tokens (all series together). */
   ada: bigint;
   tusd: bigint;
@@ -244,6 +258,7 @@ export function activityFrom(
       tusd: net((x) => x === QUOTE),
       options: net((x) => x.startsWith(optionPolicy)),
     };
+    const idOf = (amount: BfAmount[]) => amount.find((a) => a.unit.startsWith(optionPolicy))?.unit.slice(optionPolicy.length);
     const optionsAt = (amount: BfAmount[]) =>
       amount.filter((a) => a.unit.startsWith(optionPolicy)).reduce((n, a) => n + BigInt(a.quantity), 0n);
 
@@ -262,11 +277,12 @@ export function activityFrom(
       const listOut = u.outputs.filter((o) => o.address === listingAddress);
       const moved = listIn.reduce((n, i) => n + optionsAt(i.amount), 0n) - listOut.reduce((n, o) => n + optionsAt(o.amount), 0n);
       const paidToMe = u.outputs.some((o) => mine.has(o.address) && o.inline_datum);
-      if (seller === me && funded && !paidToMe) return { ...base, kind: "cancelled", units: moved };
-      if (funded && seller !== me) return { ...base, kind: "bought", units: moved };
-      if (paidToMe && seller === me) return { ...base, kind: "sold", units: moved };
+      const sid = idOf(listIn[0]!.amount);
+      if (seller === me && funded && !paidToMe) return { ...base, kind: "cancelled", units: moved, seriesId: sid };
+      if (funded && seller !== me) return { ...base, kind: "bought", units: moved, seriesId: sid };
+      if (paidToMe && seller === me) return { ...base, kind: "sold", units: moved, seriesId: sid };
       // Someone else's listing paid this wallet: it is the fee address, receiving the protocol fee.
-      if (paidToMe) return { ...base, kind: "fee", units: moved };
+      if (paidToMe) return { ...base, kind: "fee", units: moved, seriesId: sid };
     }
 
     // 3. A Position created by this wallet: written (and listed, in the same transaction).
@@ -281,7 +297,8 @@ export function activityFrom(
     }
 
     // 4. Options the wallet put up for sale on their own (resale).
-    if (funded && u.outputs.some((o) => o.address === listingAddress)) return { ...base, kind: "listed", units: -base.options };
+    const resale = u.outputs.find((o) => o.address === listingAddress);
+    if (funded && resale) return { ...base, kind: "listed", units: -base.options, seriesId: idOf(resale.amount) };
 
     // 5. tUSD that arrived without any script involved: the faucet.
     const scripted = [...ins, ...u.outputs].some((x) => scriptOf(x.address));
@@ -289,4 +306,28 @@ export function activityFrom(
 
     return { ...base, kind: "other" };
   });
+}
+
+/** The Activity page's filter: which options, and which kinds of transaction. */
+export type ActivityFilter = {
+  option: "all" | "call" | "put";
+  what: "all" | "written" | "bought" | "sold" | "exercised" | "closed" | "fee" | "faucet";
+};
+
+export const ALL_ACTIVITY: ActivityFilter = { option: "all", what: "all" };
+
+const GROUPS: Record<Exclude<ActivityFilter["what"], "all">, ActivityKind[]> = {
+  written: ["wrote", "listed"],
+  bought: ["bought"],
+  sold: ["sold"],
+  exercised: ["exercised", "exercised-yours"],
+  closed: ["closed", "reclaimed", "cancelled"],
+  fee: ["fee"],
+  faucet: ["faucet"],
+};
+
+/** True when the entry passes the filter. Calls or puts only: entries that name no series are left out. */
+export function matchesActivity(a: Activity, f: ActivityFilter): boolean {
+  if (f.option !== "all" && a.series?.kind !== f.option) return false;
+  return f.what === "all" || GROUPS[f.what].includes(a.kind);
 }
