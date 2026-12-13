@@ -28,7 +28,12 @@ export default defineConfig({
     dedupe: ["@meshsdk/core", "@contracts-library/meshjs", "react", "react-dom"],
   },
   define: { "process.env.NODE_DEBUG": "false" },
-  build: { target: "esnext" },
+  // Mesh's CBOR library has CommonJS files that require each other in a loop
+  // (SubCborRef extends CborRef). Rollup's default ordering hands one of them
+  // an unfinished module, so the production bundle crashed on load ("Class
+  // extends value undefined") while the dev server worked. Strict requires
+  // evaluate each require in place, as Node does.
+  build: { target: "esnext", commonjsOptions: { strictRequires: true } },
   optimizeDeps: { esbuildOptions: { target: "esnext" } },
   test: { environment: "node" },
 } as never);
