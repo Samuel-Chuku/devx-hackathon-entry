@@ -132,6 +132,7 @@ export function Portfolio() {
         <EventsTable
           title="Exercised"
           events={exercised}
+          positions={market.positions}
           loading={mine.loading}
           empty="No exercises in your last 25 transactions. When a holder exercises your options, or you exercise theirs, it shows here."
         />
@@ -140,6 +141,7 @@ export function Portfolio() {
           <EventsTable
             title="Closed and reclaimed"
             events={closed}
+            positions={market.positions}
             loading={mine.loading}
             empty="Nothing closed or reclaimed in your last 25 transactions."
           />
@@ -505,7 +507,19 @@ const EVENT_TEXT: Record<PromiseEvent["kind"], { text: string; pill: ReactNode; 
   reclaimed: { text: "You reclaimed the collateral", pill: "Reclaimed", tone: "closed" },
 };
 
-function EventsTable({ title, events, loading, empty }: { title: string; events: PromiseEvent[]; loading: boolean; empty: string }) {
+function EventsTable({
+  title,
+  events,
+  positions,
+  loading,
+  empty,
+}: {
+  title: string;
+  events: PromiseEvent[];
+  positions: PositionUtxo[];
+  loading: boolean;
+  empty: string;
+}) {
   return (
     <TableCard title={title} loading={loading} right={<Pill>Last 25 transactions</Pill>}>
       <table className="sw-table">
@@ -531,28 +545,7 @@ function EventsTable({ title, events, loading, empty }: { title: string; events:
               </td>
             </tr>
           ) : (
-            events.map((e, i) => {
-              const t = EVENT_TEXT[e.kind];
-              return (
-                <tr key={`${e.txHash}-${i}`} className={`sw-row${t.tone === "closed" ? " sw-row--closed" : ""}`}>
-                  <td>
-                    <SeriesCell s={e.series} />
-                  </td>
-                  <td>
-                    <Pill tone={t.tone}>{t.pill}</Pill>
-                    <span className="sw-sub">{t.text}</span>
-                  </td>
-                  <td className="sw-num">{e.units.toString()}</td>
-                  <td className="sw-num">{amt(e.amount, assetName(e.unit))}</td>
-                  <td className="sw-num">{dayText(e.time)}</td>
-                  <td className="sw-act">
-                    <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(e.txHash)} target="_blank" rel="noreferrer">
-                      View tx <ArrowUpRight size={14} />
-                    </a>
-                  </td>
-                </tr>
-              );
-            })
+            events.map((e, i) => <EventRow key={`${e.txHash}-${i}`} e={e} positions={positions} />)
           )}
         </tbody>
       </table>
@@ -597,5 +590,51 @@ function DetailsToggle({ open, onToggle, children }: { open: boolean; onToggle: 
       {children}
       <ChevronDown size={16} className="sw-rowtoggle__chev" />
     </button>
+  );
+}
+
+/** One past event (exercised, closed, reclaimed); its series opens the option's details. */
+function EventRow({ e, positions }: { e: PromiseEvent; positions: PositionUtxo[] }) {
+  const { contract } = useWallet();
+  const [open, setOpen] = useState(false);
+  const t = EVENT_TEXT[e.kind];
+  return (
+    <RowWithDetail
+      cols={6}
+      closed={t.tone === "closed"}
+      regions={[
+        open && (
+          <OptionDetails
+            key="details"
+            s={e.series}
+            positions={positions}
+            policyId={contract!.policyId}
+            as="holder"
+            past={`${t.text}: ${e.units} option${e.units === 1n ? "" : "s"}, ${amt(e.amount, assetName(e.unit))} of collateral moved, ${dayText(e.time)}.`}
+          />
+        ),
+      ]}
+      cells={
+        <>
+          <td>
+            <DetailsToggle open={open} onToggle={() => setOpen(!open)}>
+              <SeriesCell s={e.series} />
+            </DetailsToggle>
+          </td>
+          <td>
+            <Pill tone={t.tone}>{t.pill}</Pill>
+            <span className="sw-sub">{t.text}</span>
+          </td>
+          <td className="sw-num">{e.units.toString()}</td>
+          <td className="sw-num">{amt(e.amount, assetName(e.unit))}</td>
+          <td className="sw-num">{dayText(e.time)}</td>
+          <td className="sw-act">
+            <a className="sw-btn sw-btn--ghost sw-btn--sm" href={explorer(e.txHash)} target="_blank" rel="noreferrer">
+              View tx <ArrowUpRight size={14} />
+            </a>
+          </td>
+        </>
+      }
+    />
   );
 }

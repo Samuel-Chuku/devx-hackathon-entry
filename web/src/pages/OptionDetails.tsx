@@ -15,6 +15,7 @@ export function OptionDetails({
   positions,
   policyId,
   as,
+  past,
 }: {
   s: Series;
   held?: bigint;
@@ -22,6 +23,8 @@ export function OptionDetails({
   policyId: string;
   /** Who is looking: a holder (Your options) or the writer (Your promises). */
   as: "holder" | "writer";
+  /** A past event (Exercised, Closed tabs): what happened, in one sentence; live-only rows are left out. */
+  past?: string;
 }) {
   const price = useAdaPrice();
   const call = s.kind === "call";
@@ -58,6 +61,11 @@ export function OptionDetails({
     ["Worth exercising now?", worth],
     ["Backed by", `${amt(lockedNow, assetName(c.unit))} locked on-chain, for ${outstanding} option${outstanding === 1n ? "" : "s"} still outstanding`],
   ];
+  if (past) {
+    const live = new Set(["Worth exercising now?", "Backed by"]);
+    for (let i = rows.length - 1; i >= 0; i--) if (live.has(rows[i]![0])) rows.splice(i, 1);
+    rows.unshift(["What happened", past]);
+  }
   if (held !== undefined && as === "holder") rows.splice(3, 0, ["You hold", `${held} option${held === 1n ? "" : "s"}, covering ${amt(held * s.unitSize, "ADA", 0)}`]);
   if (as === "writer")
     rows.push(["If nobody exercises", `After ${dayText(s.expiry)} you reclaim what is left from this page.`]);
