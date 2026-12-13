@@ -1,9 +1,10 @@
 import "./ticket.css";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Pill, type PillTone } from "./controls";
 import { Amount, ExpiryBar, type FactRow, Facts, type PromiseState } from "./display";
+import { ChevronDown } from "./icons";
 import { PayoffChart, type PayoffProps } from "./PayoffChart";
 
 export type { FactRow } from "./display";
@@ -40,9 +41,28 @@ export function Ticket(props: {
   /** Where this ticket comes from (Market: the selected listing), under the header. */
   source?: ReactNode;
 }) {
+  // The body scrolls inside the ticket. While there is more below, a fade at
+  // its foot and a "More terms" pill say so; the pill scrolls down a step.
+  const body = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 12);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+
   return (
     <section className="sw-ticket" data-tour="ticket" aria-label={props.label ?? "Payoff ticket"}>
-      <div className="sw-ticket__body">
+      <div className={`sw-ticket__body${more ? " sw-ticket__body--more" : ""}`} ref={body}>
         <div className="sw-ticket__head">
           <Pill tone={props.kind}>{props.kind === "call" ? "Call" : "Put"}</Pill>
           <span className="sw-ticket__pair">ADA / {props.quoteName ?? "tUSD"}</span>
@@ -89,6 +109,18 @@ export function Ticket(props: {
           <fieldset className="sw-ticket__inputs" disabled={props.inputsLocked}>
             {props.inputs}
           </fieldset>
+        )}
+      </div>
+
+      <div className="sw-ticket__morewrap">
+        {more && (
+          <button
+            type="button"
+            className="sw-ticket__more"
+            onClick={() => body.current?.scrollBy({ top: body.current.clientHeight * 0.7, behavior: "smooth" })}
+          >
+            More terms <ChevronDown size={14} />
+          </button>
         )}
       </div>
 

@@ -14,7 +14,7 @@ import { AmountInput, Button, Chips } from "../ui/controls";
 import { BadgeDollarSign, Check, Plug } from "../ui/icons";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
-import { TokenIcon } from "../ui/TokenIcon";
+import { TokenPicker } from "../ui/TokenPicker";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -258,25 +258,14 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
             {dollars.length > 1 && (
               <div className="sw-wform__row">
                 <span className="sw-wform__label">Settles in</span>
-                <Chips
+                <TokenPicker
                   label="Settles in"
-                  labelHidden
-                  grid={dollars.length}
                   value={settle.unit}
                   onChange={(v) => setSettlePick(v)}
                   options={dollars.map((d) => ({
-                    value: d.unit,
-                    label: (
-                      <span className="sw-tokenlabel">
-                        <TokenIcon unit={d.unit} />
-                        {d.name}
-                      </span>
-                    ),
-                    sub: address
-                      ? `you hold ${shortAmount(balances.get(d.unit) ?? 0n)}`
-                      : d.name === "tUSDM"
-                        ? "Moneta's test USDM"
-                        : "Sworn's test dollar",
+                    unit: d.unit,
+                    note: address ? shortAmount(balances.get(d.unit) ?? 0n) : undefined,
+                    title: d.name === "tUSDM" ? "Moneta's test USDM (preprod)" : "Sworn's own test dollar",
                   }))}
                 />
                 <div className="sw-wform__hint">
@@ -410,21 +399,13 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
 
             <div className="sw-wform__row">
               <span className="sw-wform__label">Buyers pay in</span>
-              <Chips
+              <TokenPicker
                 label="Buyers pay in"
-                labelHidden
-                grid={DOLLARS.length + 1}
                 value={payUnit}
                 onChange={(v) => setPayUnit(v)}
                 options={[...DOLLARS.map((d) => d.unit), "lovelace"].map((u) => ({
-                  value: u,
-                  label: (
-                    <span className="sw-tokenlabel">
-                      <TokenIcon unit={u} />
-                      {assetName(u)}
-                    </span>
-                  ),
-                  sub: address ? `you hold ${shortAmount(balances.get(u) ?? 0n)}` : undefined,
+                  unit: u,
+                  note: address ? shortAmount(balances.get(u) ?? 0n) : undefined,
                 }))}
               />
               <label className="sw-wform__label sw-wform__label--gap" htmlFor={`${id}-premium`}>

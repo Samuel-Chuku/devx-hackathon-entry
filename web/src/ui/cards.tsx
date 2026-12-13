@@ -27,7 +27,7 @@ export function ChoiceCards({ selected, facts }: { selected?: Choice["id"]; fact
   return (
     <nav className="sw-choices" aria-label="Ways to use Sworn">
       {choices.map((c) => (
-        <a key={c.id} className="sw-choice" href={`#${c.id}`} aria-current={c.id === selected ? "page" : undefined}>
+        <a key={c.id} className={`sw-choice sw-choice--${c.id}`} href={`#${c.id}`} aria-current={c.id === selected ? "page" : undefined}>
           <Pill>{facts?.[c.id] ?? c.fact}</Pill>
           {c.id === selected && (
             <span className="sw-choice__check" aria-hidden="true">

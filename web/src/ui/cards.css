@@ -12,6 +12,16 @@
   color: var(--sw-ink); text-decoration: none; container-type: inline-size;
 }
 .sw-choice:hover { border-color: var(--sw-ink); }
+/* Hover: the card fills with its own tint from the bottom up, behind the text and art. */
+.sw-choice::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; background: var(--sw-surface-2);
+  transform: scaleY(0); transform-origin: bottom; transition: transform var(--sw-slow, 320ms) var(--sw-ease);
+}
+.sw-choice--earn::before { background: var(--sw-call); }
+.sw-choice--protect::before { background: var(--sw-put); }
+.sw-choice:hover::before, .sw-choice:focus-visible::before { transform: scaleY(1); }
+.sw-choice > * { position: relative; z-index: 1; }
+.sw-choice > .sw-choice__text, .sw-choice > .sw-choice__art, .sw-choice > .sw-choice__check { position: absolute; }
 .sw-choice[aria-current="page"] { border: 1.5px solid var(--sw-ink); }
 /* The pill never runs under the selected check. */
 .sw-choice[aria-current="page"] > .sw-pill { max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 24px; }
@@ -27,7 +37,7 @@
   position: absolute; right: -12px; bottom: -12px; width: 150px; height: 112px;
   transition: transform var(--sw-mid) var(--sw-ease);
 }
-.sw-choice:hover .sw-choice__art { transform: translateY(-4px); }
+.sw-choice:hover .sw-choice__art { transform: translateY(-6px) rotate(-3deg) scale(1.04); }
 /* Narrow cards (three across beside the ticket): a smaller sticker, so the text stays clear. */
 @container (max-width: 260px) {
   .sw-choice__art { width: 80px; height: 60px; right: -6px; bottom: -6px; }

@@ -1,0 +1,14 @@
+/* Token picker: pills with a coin, a name and a small figure; the chosen one is ink. */
+.sw-tpick { display: flex; flex-wrap: wrap; gap: var(--sw-2); }
+.sw-tpick__opt {
+  display: inline-flex; align-items: center; gap: var(--sw-2); height: 40px; padding: 0 var(--sw-4) 0 var(--sw-2);
+  border-radius: var(--sw-r-pill); border: 1px solid transparent; background: var(--sw-surface-2); color: var(--sw-ink);
+  font: var(--sw-w-bold) var(--sw-t-body)/1 var(--sw-font); cursor: pointer; white-space: nowrap;
+  transition: background var(--sw-mid) var(--sw-ease), border-color var(--sw-mid) var(--sw-ease);
+}
+.sw-tpick__opt:hover { border-color: var(--sw-ink); }
+.sw-tpick__opt:focus-visible { outline: none; box-shadow: var(--sw-focus); }
+.sw-tpick__opt[aria-checked="true"] { background: var(--sw-ink); color: var(--sw-surface); }
+.sw-tpick__note { font: var(--sw-w-med) var(--sw-t-small)/1 var(--sw-font); color: var(--sw-ink-2); font-variant-numeric: tabular-nums; }
+.sw-tpick__opt[aria-checked="true"] .sw-tpick__note { color: var(--sw-surface); opacity: .72; }
+.sw-tpick--sm .sw-tpick__opt { height: 32px; padding: 0 var(--sw-3) 0 var(--sw-2); font-size: var(--sw-t-small); }

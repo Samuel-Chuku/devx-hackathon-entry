@@ -10,7 +10,7 @@ import { groupListings, type KindFilter, listingKey, type MarketListing } from "
 export { groupListings, listingKey } from "../market";
 export type { KindFilter };
 import { Button, FilterPills, SearchField } from "../ui/controls";
-import { TokenIcon } from "../ui/TokenIcon";
+import { TokenPicker } from "../ui/TokenPicker";
 import { Check, ChevronRight, Copy, Search } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { LoadingRows, TableCard } from "../ui/Table";
@@ -72,22 +72,12 @@ export function ListingsBoard({
     >
       <div className="sw-tcard__subbar">
         <span className="sw-tcard__sublabel">Pay with</span>
-        <FilterPills
+        <TokenPicker
           label="Pay with"
+          size="sm"
           value={pay}
           onChange={setPay}
-          options={[
-            { value: "all", label: "Any" },
-            ...[...DOLLARS.map((d) => d.unit), "lovelace"].map((u) => ({
-              value: u,
-              label: (
-                <span className="sw-tokenlabel">
-                  <TokenIcon unit={u} size={14} />
-                  {assetName(u)}
-                </span>
-              ),
-            })),
-          ]}
+          options={[{ unit: "all", label: "Any" }, ...[...DOLLARS.map((d) => d.unit), "lovelace"].map((u) => ({ unit: u }))]}
         />
       </div>
       <table className="sw-table">

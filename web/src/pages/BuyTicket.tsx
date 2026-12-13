@@ -10,13 +10,13 @@ import { type MarketListing, payChoices } from "../market";
 import { buyerPayoff, meetsMinOrder, minOrder, minUnits as minUnitsFor } from "../payoff";
 import { useAdaPrice } from "../price";
 import { useShell } from "../shell/Shell";
-import { Button, Chips, Stepper } from "../ui/controls";
+import { Button, Stepper } from "../ui/controls";
 import { liveState, useMinute } from "../ui/display";
 import { Clock, Plug } from "../ui/icons";
 import { seriesLabel } from "../format";
 import { Ticket } from "../ui/Ticket";
 import { PriceNow } from "../ui/PriceNow";
-import { TokenIcon } from "../ui/TokenIcon";
+import { TokenPicker } from "../ui/TokenPicker";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
 
@@ -171,26 +171,17 @@ export function BuyTicket({
           <PriceNow compact />
           <div className="sw-paywith">
             <span className="sw-label">Pay with</span>
-            <Chips
+            <TokenPicker
               label="Pay with"
-              labelHidden
-              grid={payOptions.length}
               value={l.listing.priceAsset}
               onChange={(u) => {
                 const next = byToken.get(u);
                 if (next && next !== l) onPick?.(next);
               }}
               options={payOptions.map((u) => ({
-                value: u,
-                label: (
-                  <span className="sw-tokenlabel">
-                    <TokenIcon unit={u} />
-                    {assetName(u)}
-                  </span>
-                ),
-                sub: `${amt(byToken.get(u)!.listing.pricePerUnit, "").trim()} each${
-                  address ? ` · you hold ${shortAmount(balances.get(u) ?? 0n)}` : ""
-                }`,
+                unit: u,
+                note: `${amt(byToken.get(u)!.listing.pricePerUnit, "").trim()} each`,
+                title: address ? `You hold ${shortAmount(balances.get(u) ?? 0n)} ${assetName(u)}` : undefined,
               }))}
             />
             {payOptions.length === 1 && (
