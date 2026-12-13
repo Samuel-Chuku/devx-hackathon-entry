@@ -264,8 +264,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                   onChange={(v) => setSettlePick(v)}
                   options={dollars.map((d) => ({
                     unit: d.unit,
-                    note: address ? shortAmount(balances.get(d.unit) ?? 0n) : undefined,
-                    title: d.name === "tUSDM" ? "Moneta's test USDM (preprod)" : "Sworn's own test dollar",
+                    title: `${d.name === "tUSDM" ? "Moneta's test USDM (preprod)" : "Sworn's own test dollar"}${address ? ` · you hold ${shortAmount(balances.get(d.unit) ?? 0n)}` : ""}`,
                   }))}
                 />
                 <div className="sw-wform__hint">
@@ -405,7 +404,7 @@ export function WriteTicket({ kind, price, onDone }: { kind: OptionKind; price?:
                 onChange={(v) => setPayUnit(v)}
                 options={[...DOLLARS.map((d) => d.unit), "lovelace"].map((u) => ({
                   unit: u,
-                  note: address ? shortAmount(balances.get(u) ?? 0n) : undefined,
+                  title: address ? `You hold ${shortAmount(balances.get(u) ?? 0n)} ${assetName(u)}` : undefined,
                 }))}
               />
               <label className="sw-wform__label sw-wform__label--gap" htmlFor={`${id}-premium`}>
