@@ -153,3 +153,5 @@
   }
   .sw-bottombar a[aria-current="page"] { color: var(--sw-rail-ink); }
 }
+.sw-rail__label svg { width: 14px; height: 14px; vertical-align: -2px; margin-left: var(--sw-1); }
+.sw-faucet a { color: var(--sw-ink); font-weight: var(--sw-w-med); }

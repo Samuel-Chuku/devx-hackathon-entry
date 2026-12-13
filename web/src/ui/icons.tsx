@@ -19,6 +19,7 @@ import {
   Filter as L_Filter,
   HandCoins as L_HandCoins,
   History as L_History,
+  Droplets as L_Droplets,
   Info as L_Info,
   Moon as L_Moon,
   PanelLeftClose as L_PanelLeftClose,
@@ -61,6 +62,7 @@ export const Filter = wrap(L_Filter);
 export const HandCoins = wrap(L_HandCoins);
 /** Activity */
 export const History = wrap(L_History);
+export const Droplets = wrap(L_Droplets);
 export const Info = wrap(L_Info);
 export const Moon = wrap(L_Moon);
 /** Rail toggle */

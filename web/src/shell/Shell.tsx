@@ -8,13 +8,16 @@ import { amt, shortAddr } from "../format";
 import { Button, Pill, Segmented } from "../ui/controls";
 import { Notice } from "../ui/display";
 import {
+  ArrowUpRight,
   BadgeDollarSign,
   ChartCandlestick,
   ChartPie,
   Copy,
+  Droplets,
   ExternalLink,
   HandCoins,
   History,
+  Info,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -25,6 +28,7 @@ import {
 } from "../ui/icons";
 import { TxAction } from "../ui/Tx";
 import { useWallet } from "../wallet";
+import { ADA_FAUCET, Guide, useGuide } from "./Guide";
 import { useRail, useTheme } from "./theme";
 
 // The app shell (components.md §1): the always-dark rail (logo, four pages,
@@ -50,6 +54,7 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
   const [faucet, setFaucet] = useState(false);
   const [picker, setPicker] = useState(false);
   const [collapsed, setCollapsed] = useRail();
+  const [guide, setGuide] = useGuide();
   const title = PAGES.find((p) => p.id === page)!.title;
   return (
     <ShellCtx.Provider value={{ openFaucet: () => setFaucet(true), openWallet: () => setPicker(true) }}>
@@ -60,6 +65,8 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
           onToggle={() => setCollapsed(!collapsed)}
           faucetOpen={faucet}
           onFaucet={() => setFaucet((f) => !f)}
+          guideOpen={guide}
+          onGuide={() => setGuide(!guide)}
         />
         <div className="sw-main">
           <header className="sw-topbar">
@@ -67,11 +74,14 @@ export function Shell({ page, children }: { page: PageId; children: ReactNode })
             <div className="sw-topbar__right">
               <ThemeSwitch />
               <Pill>Preprod</Pill>
-              <WalletPill picker={picker} setPicker={setPicker} onFaucet={() => setFaucet(true)} />
+              <WalletPill picker={picker} setPicker={setPicker} onFaucet={() => setFaucet(true)} onGuide={() => setGuide(true)} />
             </div>
           </header>
           <main className="sw-page">
             <Notices />
+            {guide && (
+              <Guide onHide={() => setGuide(false)} openWallet={() => setPicker(true)} openFaucet={() => setFaucet(true)} />
+            )}
             {children}
           </main>
         </div>
@@ -88,12 +98,16 @@ function Rail({
   onToggle,
   faucetOpen,
   onFaucet,
+  guideOpen,
+  onGuide,
 }: {
   page: PageId;
   collapsed: boolean;
   onToggle: () => void;
   faucetOpen: boolean;
   onFaucet: () => void;
+  guideOpen: boolean;
+  onGuide: () => void;
 }) {
   // Collapsed, each label becomes a dark tag shown on hover or focus.
   return (
@@ -123,10 +137,20 @@ function Rail({
         ))}
       </div>
       <div className="sw-rail__foot">
+        <button type="button" className="sw-rail__item" aria-pressed={guideOpen} onClick={onGuide}>
+          <Info />
+          <span className="sw-rail__label">{guideOpen ? "Hide guide" : "Start here"}</span>
+        </button>
         <button type="button" className="sw-rail__item" aria-expanded={faucetOpen} onClick={onFaucet}>
           <BadgeDollarSign />
           <span className="sw-rail__label">Get test dollars</span>
         </button>
+        <a className="sw-rail__item" href={ADA_FAUCET} target="_blank" rel="noreferrer">
+          <Droplets />
+          <span className="sw-rail__label">
+            Get test ADA <ArrowUpRight size={14} />
+          </span>
+        </a>
         <div className="sw-rail__divider" />
         <div className="sw-rail__net" tabIndex={collapsed ? 0 : -1} aria-label="Network: Preprod">
           <span className="sw-rail__netdot" aria-hidden="true" />
@@ -186,10 +210,12 @@ function WalletPill({
   picker,
   setPicker,
   onFaucet,
+  onGuide,
 }: {
   picker: boolean;
   setPicker: (v: boolean) => void;
   onFaucet: () => void;
+  onGuide: () => void;
 }) {
   const { installed, wallet, walletName, address, balances, connect, disconnect, error } = useWallet();
   const ref = useDismiss(picker, () => setPicker(false));
@@ -280,6 +306,22 @@ function WalletPill({
             <BadgeDollarSign />
             Get test dollars
           </button>
+          <a role="menuitem" className="sw-pop__row sw-pop__mobile" href={ADA_FAUCET} target="_blank" rel="noreferrer">
+            <Droplets />
+            Get test ADA
+          </a>
+          <button
+            type="button"
+            role="menuitem"
+            className="sw-pop__row sw-pop__mobile"
+            onClick={() => {
+              setPicker(false);
+              onGuide();
+            }}
+          >
+            <Info />
+            Start here
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -314,6 +356,13 @@ function Faucet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <p>
         tUSD is an unbacked test stand-in for USDCx on preprod. Anyone can mint up to 1,000 per transaction. It has no
         value.
+      </p>
+      <p>
+        Minting needs a little test ADA for the network fee. A new wallet gets it from the{" "}
+        <a href={ADA_FAUCET} target="_blank" rel="noreferrer">
+          Cardano testnet faucet
+        </a>{" "}
+        (choose Preprod).
       </p>
       {wallet ? (
         <>

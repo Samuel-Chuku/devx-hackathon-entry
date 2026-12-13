@@ -2,12 +2,61 @@
 
 **Options on Cardano that cannot default, need no oracle and never liquidate.**
 
+## The problem
+
+Most ADA sits staking and does nothing else. A holder who wants more from it today has to move it into a lending pool or a liquidity pool and take on price or liquidation risk there. A holder who wants to insure against a fall has no simple way to buy that protection on Cardano.
+
+Options answer both: sell the upside you don't need for a premium today, or pay a known fee to cap your downside. But the options people know depend on price oracles, margin calls and liquidation bots, and on a seller who can fail to pay.
+
+## The solution
+
 Sworn lets anyone sell or buy fully collateralised options on Cardano. A writer locks the whole collateral up front (ADA for a call, dollars for a put) and is paid a premium today. A buyer gets a right that is paid out from collateral already locked on-chain, so it can never fail to pay. No price feed, no margin calls, no liquidations, no keeper bots.
 
-- **Sworn Earn**: "Get paid today to promise you'll sell your ADA at a higher price, and keep staking." Write covered calls and list them for sale in one transaction. The locked ADA stays delegated to the writer's own stake key, so staking rewards and the governance vote never leave them.
+- **Sworn Earn**: "Get paid today to promise you'll sell your ADA at a higher price, and keep staking." Write covered calls and list them for sale in one transaction. The locked ADA stays delegated to the writer's own stake key, so staking rewards and the governance vote never leave them: idle staked ADA earns a premium on top.
 - **Sworn Protect**: "Insure your ADA below a price until a date, for a fee you know upfront." Buy puts that dollar holders have written, or write one yourself and get paid for it.
 
 Built for the Cardano DevX Hackathon by **Samuel Chuku / Hirving Labs**. Live on **preprod**; every address, policy id and transaction is listed [below](#preprod-deployment).
+
+## How to test in 5 minutes
+
+Everything runs on Cardano **preprod** with test money: test ADA from the Cardano faucet, and **tUSD**, Sworn's own test dollars (anyone can mint them; they stand in for a real stablecoin and have no value).
+
+### On the site
+
+1. **Wallet.** Install [Eternl](https://eternl.io) or [Lace](https://www.lace.io) and switch it to the **Preprod** network. Writing needs an address with a stake key, which both give you by default.
+2. **Test ADA.** Get some from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (choose Preprod, paste your address). 100 tADA is plenty.
+3. **Open Sworn** at SITE_LINK and connect your wallet. The **Start here** card at the top walks you through the rest and ticks each step off.
+4. **Test dollars.** Press **Get test dollars** in the sidebar: 1,000 tUSD in one transaction.
+5. **Try the three flows.** Each one shows its full cost before you sign, then a progress bar until it confirms (usually 20–40 s).
+   - **Earn**: write a covered call (say 40 ADA, strike from the chips, 1 day) and press **Lock & list**. Open the transaction on Cardanoscan: the locked ADA sits at an address carrying **your own stake key**, so it keeps staking.
+   - **Market** or **Protect**: buy an option someone else listed (there are listings from our test wallets; a wallet can't buy its own).
+   - **Portfolio**: **Exercise** what you bought, or **Close early** / **Cancel listing** on what you wrote.
+6. **Activity** lists every transaction in plain words, with a link to each.
+
+### From the command line
+
+The same flows from the MeshJS library's CLI, against the live preprod deployment. Needs [just](https://just.systems), Node.js ≥ 22, a [Demeter](https://demeter.run) API key (Blockfrost-compatible preprod port) and a throwaway preprod wallet's mnemonic with some test ADA.
+
+```bash
+cp off-chain/.env.example off-chain/.env        # fill in DEMETER_API_KEY and MNEMONIC
+just -f off-chain/Justfile status               # wallet, deployment and Settings
+just -f off-chain/Justfile mint-tusd 1000       # 1,000 test dollars
+just -f off-chain/Justfile earn call 0.8 10 +1d 2 5   # 2 calls of 10 ADA at 0.8 tUSD/ADA, listed at 5 ADA each
+just -f off-chain/Justfile listings             # every listing, with its <txHash#index>
+just -f off-chain/Justfile fill <listing> 1     # buy 1 option from someone else's listing
+just -f off-chain/Justfile positions            # the Position behind each series
+just -f off-chain/Justfile exercise <position> 1
+```
+
+`just -f off-chain/Justfile --list` shows every command (close, reclaim, cancel, holdings, …).
+
+### The tests
+
+```bash
+just build && just test   # Aiken validators, off-chain, web, then a devnet end-to-end run (~2 min)
+```
+
+Needs [Aiken](https://aiken-lang.org) v1.1.24 too, and [Yaci DevKit](https://devkit.yaci.xyz) for the end-to-end part (without it that part skips). What each test proves is in [`docs/test-report.md`](docs/test-report.md).
 
 ## How it works
 
@@ -94,7 +143,7 @@ The components meet only through `blueprint/plutus.json` and `.env` (the [cardan
 | Aiken (82 checks) | One test per rule in design §14, each written next to a valid transaction that it breaks in exactly one way. Every rule was **mutation-checked**: deleting it in a scratch copy turns its own test red. |
 | Off-chain unit (33) | Datum encodings, the series-id golden vector, strike and fee arithmetic, stake-key handling, Settings, the tUSD faucet. |
 | Devnet end-to-end | The full call and put lifecycle on a real local chain: Earn → Fill → Exercise → Cancel → Close → Reclaim after expiry, with **every token balance asserted exactly**. |
-| Web (46) | The full cost before signing; the payoff and breakeven of every ticket (a buyer never loses more than the premium); the minimum order; Portfolio's history (premium earned, exercises, closes, reclaims); listing order; number formats. **Mutation-checked** as well: 12 deliberate breaks, each caught. |
+| Web (66) | The full cost before signing; the payoff and breakeven of every ticket (a buyer never loses more than the premium); the minimum order; Portfolio's history (premium earned, exercises, closes, reclaims; protocol fees never counted as premium); the Activity page's reading of each transaction and its filter; transaction results outliving the row that started them; listing order; number formats. **Mutation-checked** as well: 12 deliberate breaks, each caught. |
 | Preprod | The scripted demo: 17 transactions on real wallets, [listed below](#scripted-demo-on-preprod). |
 
 `just test` runs all of it, the devnet included, in about two minutes. The rule-by-rule results, the mutation check and what is not covered by automated tests are in [`docs/test-report.md`](docs/test-report.md).

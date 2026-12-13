@@ -1,0 +1,32 @@
+/* "Start here" (components.md §21): a flat card above the page, five steps in a row. */
+.sw-guide { background: var(--sw-surface); border-radius: var(--sw-r-lg); padding: var(--sw-5) var(--sw-6) var(--sw-6); display: grid; gap: var(--sw-4); container-type: inline-size; margin-bottom: var(--sw-8); }
+[data-theme="dark"] .sw-guide { border: var(--sw-hair); }
+.sw-guide__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sw-4); }
+.sw-guide__head h2 { margin: 0; font: var(--sw-w-bold) var(--sw-t-h3)/1.2 var(--sw-font); color: var(--sw-ink); }
+.sw-guide__head p { margin: var(--sw-1) 0 0; color: var(--sw-ink-2); font-size: var(--sw-t-small); }
+.sw-guide__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sw-3); }
+.sw-guide__step { display: flex; gap: var(--sw-3); padding: var(--sw-4); border-radius: var(--sw-r-md); background: var(--sw-surface-2); border: 1.5px solid transparent; }
+.sw-guide__step--next { background: var(--sw-surface); border-color: var(--sw-ink); }
+.sw-guide__step--done { opacity: 0.6; }
+.sw-guide__num {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--sw-r-pill);
+  border: 1.5px solid var(--sw-ink-3); color: var(--sw-ink-2); font: var(--sw-w-bold) var(--sw-t-small)/1 var(--sw-font); font-variant-numeric: tabular-nums; box-sizing: border-box;
+}
+.sw-guide__step--next .sw-guide__num { background: var(--sw-ink); border-color: var(--sw-ink); color: var(--sw-surface); }
+.sw-guide__step--done .sw-guide__num { background: var(--sw-surface); border-color: var(--sw-ink-2); color: var(--sw-ink); }
+.sw-guide__text { display: grid; gap: var(--sw-1); align-content: start; justify-items: start; min-width: 0; }
+.sw-guide__text strong { color: var(--sw-ink); font-weight: var(--sw-w-bold); }
+.sw-guide__text > span:not(.sw-guide__links) { color: var(--sw-ink-2); font-size: var(--sw-t-small); line-height: 1.4; }
+.sw-guide__text .sw-btn, .sw-guide__links { margin-top: var(--sw-2); }
+.sw-guide__links { display: flex; flex-wrap: wrap; gap: var(--sw-1); margin-left: calc(-1 * var(--sw-2)); }
+.sw-guide__links .sw-btn { margin-top: 0; }
+
+@container (max-width: 860px) { .sw-guide__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 640px) {
+  .sw-guide__steps { grid-template-columns: 1fr; gap: var(--sw-2); }
+  .sw-guide__step { padding: var(--sw-3); align-items: center; }
+  /* On phones only the next step opens; the rest are one line each. */
+  .sw-guide__step:not(.sw-guide__step--next) .sw-guide__text > :not(strong) { display: none; }
+  .sw-guide__step--next { align-items: flex-start; }
+}
+@media (max-width: 560px) { .sw-guide { padding: var(--sw-4); } }
