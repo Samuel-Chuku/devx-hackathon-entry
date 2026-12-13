@@ -13,7 +13,7 @@ export const HISTORY = 25;
 
 type BfAmount = { unit: string; quantity: string };
 type BfIn = { address: string; amount: BfAmount[]; inline_datum: string | null; collateral: boolean; reference?: boolean };
-type BfOut = { address: string; amount: BfAmount[]; inline_datum: string | null };
+type BfOut = { address: string; amount: BfAmount[]; inline_datum: string | null; collateral?: boolean };
 export type BfUtxos = { hash: string; inputs: BfIn[]; outputs: BfOut[] };
 export type HistTx = { hash: string; time: number; utxos: BfUtxos };
 
@@ -47,13 +47,23 @@ async function txList(address: string, query: string): Promise<HistTx[]> {
     list.map(async (t) => {
       let u = utxoCache.get(t.tx_hash);
       if (!u) {
-        u = (await read(() => provider.get(`txs/${t.tx_hash}/utxos`))) as BfUtxos;
+        u = settled((await read(() => provider.get(`txs/${t.tx_hash}/utxos`))) as BfUtxos);
         utxoCache.set(t.tx_hash, u);
       }
       timeCache.set(t.tx_hash, t.block_time * 1000);
       return { hash: t.tx_hash, time: t.block_time * 1000, utxos: u };
     }),
   );
+}
+
+/**
+ * What a successful transaction really did. Blockfrost also lists the
+ * collateral return output (`collateral: true`), which only exists when a
+ * script fails; counted as an output, it shows the collateral coming back as
+ * thousands of ADA received. Dropped here, once, for every page.
+ */
+export function settled(u: BfUtxos): BfUtxos {
+  return { ...u, outputs: u.outputs.filter((o) => !o.collateral) };
 }
 
 /** Spent inputs only: not collateral, not reference inputs. */

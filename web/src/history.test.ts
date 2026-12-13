@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { listingData, paymentKeyHashOf, positionData, scriptAddressOf, type Series } from "sworn-off-chain";
 
 import { QUOTE } from "./chain";
-import { type Activity, activityFrom, type BfUtxos, eventsFrom, type HistTx, matchesActivity, premiumFrom } from "./history";
+import { type Activity, activityFrom, type BfUtxos, eventsFrom, type HistTx, matchesActivity, premiumFrom, settled } from "./history";
 
 // Portfolio's history (premium earned; exercised, closed, reclaimed) is read
 // from Blockfrost-shaped transactions. These are built with the real datum
@@ -275,5 +275,25 @@ describe("matchesActivity (the Activity filter)", () => {
     expect(matchesActivity(e("exercised", put), f)).toBe(true);
     expect(matchesActivity(e("exercised", call), f)).toBe(false);
     expect(matchesActivity(e("bought", put), f)).toBe(false);
+  });
+});
+
+describe("settled (a successful transaction's real outputs)", () => {
+  it("drops the collateral return, so a purchase is not counted as thousands of ADA received", () => {
+    const B = ME;
+    const u = {
+      hash: "x",
+      inputs: [
+        { address: B, amount: [{ unit: "lovelace", quantity: "5000000" }], inline_datum: null, collateral: false },
+        { address: B, amount: [{ unit: "lovelace", quantity: "9999621136" }], inline_datum: null, collateral: true },
+      ],
+      outputs: [
+        { address: B, amount: [{ unit: "lovelace", quantity: "3346843" }], inline_datum: null },
+        { address: B, amount: [{ unit: "lovelace", quantity: "9999216665" }], inline_datum: null, collateral: true },
+      ],
+    } as BfUtxos;
+    const a = activityFrom([{ hash: "x", time: 0, utxos: settled(u) }], mine, MY_PKH, POLICY, LISTING_ADDR)[0]!;
+    expect(a.ada).toBe(3_346_843n - 5_000_000n);
+    expect(settled(u).outputs).toHaveLength(1);
   });
 });
